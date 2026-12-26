@@ -69,6 +69,16 @@ final class Icon extends View {
                 p.moveTo(9, 6); p.lineTo(4, 11); p.lineTo(9, 16);
                 p.moveTo(4, 11); p.lineTo(15, 11); p.cubicTo(22, 11, 22, 20, 15, 20); p.lineTo(12, 20);
                 break;
+            case "left":
+                p.moveTo(19, 12); p.lineTo(5, 12); p.moveTo(11, 6); p.lineTo(5, 12); p.lineTo(11, 18);
+                break;
+            case "right":
+                p.moveTo(5, 12); p.lineTo(19, 12); p.moveTo(13, 6); p.lineTo(19, 12); p.lineTo(13, 18);
+                break;
+            case "drop":
+                p.moveTo(12, 3); p.lineTo(12, 16); p.moveTo(6, 10); p.lineTo(12, 16); p.lineTo(18, 10);
+                p.moveTo(5, 21); p.lineTo(19, 21);
+                break;
             case "plus":
                 p.moveTo(12, 5); p.lineTo(12, 19); p.moveTo(5, 12); p.lineTo(19, 12);
                 break;
