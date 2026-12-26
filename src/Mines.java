@@ -5,6 +5,8 @@ final class Mines extends Game {
     boolean[] mine, open, flag;
     boolean placed;
     transient boolean flagging;
+    private transient int[] depth;
+    private transient int deepest;
 
     void start() {
         cols = new int[]{9, 9, 10}[level];
@@ -25,15 +27,28 @@ final class Mines extends Game {
         return n;
     }
 
-    private void reveal(int i) {
-        if (open[i] || flag[i]) return;
-        open[i] = true;
+    private void reveal(int start) {
+        depth = new int[mine.length];
+        deepest = 1;
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        open[start] = true;
         opened++;
-        if (mine[i]) {
-            over = true;
-            return;
+        depth[start] = 1;
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            int i = queue.poll();
+            if (mine[i] || around(i) != 0) continue;
+            for (int j = 0; j < mine.length; j++) {
+                if (!near(i, j) || open[j] || flag[j]) continue;
+                open[j] = true;
+                opened++;
+                depth[j] = depth[i] + 1;
+                deepest = Math.max(deepest, depth[j]);
+                queue.add(j);
+            }
         }
-        if (around(i) == 0) for (int j = 0; j < mine.length; j++) if (near(i, j)) reveal(j);
+        if (mine[start]) over = true;
+        animate(160 + deepest * 55);
     }
 
     private void press(float x, float y, float w, float h, boolean mark) {
@@ -59,6 +74,8 @@ final class Mines extends Game {
     }
 
     void tap(float x, float y, float w, float h) { press(x, y, w, h, flagging); }
+
+    boolean holds() { return true; }
 
     void hold(float x, float y, float w, float h) { press(x, y, w, h, !flagging); }
 
@@ -87,6 +104,11 @@ final class Mines extends Game {
             if (over && mine[i]) p.circle(x + s / 2, y + s / 2, s * .25f, p.danger());
             else if (flag[i]) p.poly(p.accent(), x + s * .3f, y + s * .2f, x + s * .75f, y + s * .4f, x + s * .3f, y + s * .6f);
             else if (open[i] && around(i) > 0) p.write("" + around(i), x + s / 2, y + s / 2, s * .55f, PALETTE[(around(i)) % 8]);
+            if (t < 1 && depth != null && depth[i] > 0) {
+                float gone = Math.max(0, Math.min(1, t * (deepest + 3) - depth[i] + 1) / 1f);
+                float side = (s - 2) * (1 - gone);
+                if (side > 0) p.rect(x + (s - side) / 2, y + (s - side) / 2, side, side, side * .15f, p.line());
+            }
             if (flag[i] && !over) p.line(x + s * .3f, y + s * .2f, x + s * .3f, y + s * .8f, s * .07f, p.text());
         }
     }
