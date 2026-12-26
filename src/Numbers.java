@@ -55,20 +55,18 @@ final class Numbers extends Game {
     }
 
     private void judge() {
-        if (!over && adds == 0 && find() == null) over = true;
+        if (!over && !enabled(0) && find() == null) over = true;
     }
 
     String[] actions() { return new String[]{"Add numbers (" + adds + ")", "Hint"}; }
 
-    boolean enabled(int a) { return a == 1 || adds > 0; }
+    boolean enabled(int a) { return a == 1 || adds > 0 && cells.size() + 9 <= 90; }
 
     void action(int a) {
         if (over) return;
-        if (a == 0 && adds > 0) {
+        if (a == 0 && enabled(0)) {
             adds--;
-            List<Integer> rest = new ArrayList<>(cells);
-            rest.removeIf(v -> v == 0);
-            cells.addAll(rest);
+            append();
             selected = -1;
         } else if (a == 1) {
             int[] found = find();
@@ -80,6 +78,17 @@ final class Numbers extends Game {
         }
         judge();
     }
+
+    private void append() {
+        List<Integer> rest = new ArrayList<>(cells);
+        rest.removeIf(v -> v == 0);
+        int last = rest.remove(rest.size() - 1);
+        Collections.shuffle(rest, random);
+        cells.add(partner(last));
+        for (int i = 0; i < Math.min(8, rest.size()); i++) cells.add(partner(rest.get(i)));
+    }
+
+    private int partner(int v) { return v == 5 || random.nextInt(3) == 0 ? v : 10 - v; }
 
     void tap(float x, float y, float w, float h) {
         float s = w / 9;
@@ -104,7 +113,7 @@ final class Numbers extends Game {
 
     String status() { return won ? "All cleared!" : over ? "No moves left" : "Match equal numbers or pairs making 10"; }
 
-    String help() { return "Cross out two numbers that are equal or add to 10. They must be neighbors in a row, column or diagonal, or follow each other in reading order, with only cleared cells between. Add numbers copies what is left to the end. Drag to scroll."; }
+    String help() { return "Cross out two numbers that are equal or add to 10. They must be neighbors in a row, column or diagonal, or follow each other in reading order, with only cleared cells between. Add numbers puts up to nine new partners at the end. Drag to scroll."; }
 
     void draw(Pen p, float w, float h) {
         float s = w / 9;
