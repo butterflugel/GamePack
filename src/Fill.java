@@ -9,7 +9,7 @@ final class Fill extends Game {
 
     void start() {
         n = new int[]{5, 6, 7}[level];
-        ArrayList<Integer> route = new ArrayList<>(route(n, random));
+        ArrayList<Integer> route = new ArrayList<>(route(n, random, n * n * 40));
         int cut = 1 + level + random.nextInt(2), head = random.nextInt(cut + 1);
         answer = new ArrayList<>(route.subList(head, route.size() - (cut - head)));
         wall = new boolean[n * n];
@@ -18,10 +18,10 @@ final class Fill extends Game {
         path.add(answer.get(0));
     }
 
-    static ArrayList<Integer> route(int n, Random random) {
+    static ArrayList<Integer> route(int n, Random random, int shuffles) {
         ArrayList<Integer> route = new ArrayList<>();
         for (int r = 0; r < n; r++) for (int c = 0; c < n; c++) route.add(r * n + (r % 2 == 0 ? c : n - 1 - c));
-        for (int i = 0; i < n * n * 40; i++) {
+        for (int i = 0; i < shuffles; i++) {
             if (random.nextBoolean()) Collections.reverse(route);
             int end = route.get(route.size() - 1);
             List<Integer> near = new ArrayList<>();
