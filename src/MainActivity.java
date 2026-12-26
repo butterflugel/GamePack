@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
 
         Board(Context c) {
             super(c);
-            slop = ViewConfiguration.get(c).getScaledTouchSlop() * 2;
+            slop = ViewConfiguration.get(c).getScaledTouchSlop() * 3 / 2;
         }
 
         protected void onDraw(Canvas canvas) {
@@ -549,7 +549,7 @@ public class MainActivity extends Activity {
                     downY = y;
                     dragged = held = false;
                     before = game.pack();
-                    handler.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                    if (game.holds()) handler.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                     refresh();
                     break;
                 case MotionEvent.ACTION_MOVE:
