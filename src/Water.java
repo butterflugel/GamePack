@@ -74,12 +74,19 @@ final class Water extends Game {
         return new float[]{shift + (i % per) * cw + (cw - tw) / 2, row * ch + ch * .12f, tw, Math.min(ch * .76f, tw * 4.4f)};
     }
 
+    transient int source = -1, target = -1, moved;
+
     void tap(float x, float y, float w, float h) {
         if (over) return;
         for (int i = 0; i < tubes.length; i++) {
             float[] b = box(i, w, h);
             if (x < b[0] - b[2] * .3f || x > b[0] + b[2] * 1.3f || y < b[1] - b[2] || y > b[1] + b[3] + b[2] * .5f) continue;
+            int before = height(tubes[i]);
             if (selected >= 0 && pour(tubes, selected, i)) {
+                source = selected;
+                target = i;
+                moved = height(tubes[i]) - before;
+                animate(320);
                 selected = -1;
                 if (solved(tubes)) win();
             } else selected = selected == i || height(tubes[i]) == 0 ? -1 : i;
@@ -97,7 +104,17 @@ final class Water extends Game {
             float y = b[1] - (i == selected ? b[2] * .4f : 0), unit = b[3] / 4.2f;
             p.rect(b[0], y, b[2], b[3], b[2] * .3f, p.surface());
             for (int k = 0; k < height(tubes[i]); k++) {
-                p.rect(b[0] + 4, y + b[3] - (k + 1) * unit - 2, b[2] - 8, unit - 2, k == 0 ? b[2] * .25f : 2, PALETTE[tubes[i][k]]);
+                float left = b[0] + 4, top = y + b[3] - (k + 1) * unit - 3;
+                if (t < 1 && i == target && k >= height(tubes[i]) - moved) {
+                    float[] from = box(source, w, h);
+                    left += (from[0] + 4 - left) * (1 - ease());
+                    top += (from[1] + from[3] - (k + 1) * unit - 3 - top) * (1 - ease())
+                            - (float) Math.sin(Math.PI * ease()) * unit * 1.5f;
+                }
+                if (k == 0) {
+                    p.rect(left, top, b[2] - 8, unit, b[2] * .24f, PALETTE[tubes[i][k]]);
+                    p.rect(left, top, b[2] - 8, unit / 2, 0, PALETTE[tubes[i][k]]);
+                } else p.rect(left, top, b[2] - 8, unit + .5f, 0, PALETTE[tubes[i][k]]);
             }
             p.frame(b[0], y, b[2], b[3], b[2] * .3f, 3, i == selected ? p.accent() : p.muted());
         }
