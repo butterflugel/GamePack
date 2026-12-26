@@ -24,7 +24,7 @@ final class Breakout extends Game {
     void tap(float x, float y, float w, float h) {
         if (over || flying) return;
         move(x, y, w, h);
-        float speed = new float[]{.85f, 1.1f, 1.35f}[level];
+        float speed = new float[]{.85f, 1.1f, 1.35f}[level] * (1 + Math.min(stage - 1, 10) * .04f);
         vx = speed * (random.nextBoolean() ? .6f : -.6f);
         vy = -speed * .8f;
         flying = true;
@@ -33,6 +33,13 @@ final class Breakout extends Game {
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {}
 
     int tickMillis() { return 16; }
+
+    boolean realtime() { return true; }
+
+    void carry(Game previous) {
+        points = ((Breakout) previous).points;
+        lives = ((Breakout) previous).lives;
+    }
 
     void tick() {
         if (over || !flying) return;
