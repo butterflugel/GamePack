@@ -3,28 +3,34 @@ package com.butterflugel.gamepack;
 final class Match extends Game {
     final int[] cells = new int[64];
     transient int selected = -1;
-    int moves = 30, points;
+    transient java.util.ArrayList<int[][]> frames;
+    int moves = 22, points;
 
     void reset() { selected = -1; }
 
     void start() { fill(); }
 
+    private int kinds() { return level == 0 ? 6 : 7; }
+
     private void fill() {
         do {
+            for (int i = 0; i < 64; i++) cells[i] = -1;
             for (int i = 0; i < 64; i++) {
-                do cells[i] = random.nextInt(6);
-                while (i % 8 > 1 && cells[i - 1] == cells[i] && cells[i - 2] == cells[i]
-                        || i > 15 && cells[i - 8] == cells[i] && cells[i - 16] == cells[i]);
+                do cells[i] = random.nextInt(kinds());
+                while (matches()[i]);
             }
         } while (!possible());
     }
 
-    private boolean[] matches() {
+    boolean[] matches() {
         boolean[] hit = new boolean[64];
         for (int i = 0; i < 64; i++) {
             if (cells[i] < 0) continue;
             if (i % 8 < 6 && cells[i + 1] == cells[i] && cells[i + 2] == cells[i]) hit[i] = hit[i + 1] = hit[i + 2] = true;
             if (i < 48 && cells[i + 8] == cells[i] && cells[i + 16] == cells[i]) hit[i] = hit[i + 8] = hit[i + 16] = true;
+            if (i % 8 < 7 && i < 56 && cells[i + 1] == cells[i] && cells[i + 8] == cells[i] && cells[i + 9] == cells[i]) {
+                hit[i] = hit[i + 1] = hit[i + 8] = hit[i + 9] = true;
+            }
         }
         return hit;
     }
@@ -35,9 +41,9 @@ final class Match extends Game {
     }
 
     private void exchange(int a, int b) {
-        int t = cells[a];
+        int c = cells[a];
         cells[a] = cells[b];
-        cells[b] = t;
+        cells[b] = c;
     }
 
     private boolean works(int a, int b) {
@@ -56,33 +62,64 @@ final class Match extends Game {
     }
 
     private void trade(int a, int b) {
-        if (over || Math.abs(a / 8 - b / 8) + Math.abs(a % 8 - b % 8) != 1 || !works(a, b)) return;
+        if (over || Math.abs(a / 8 - b / 8) + Math.abs(a % 8 - b % 8) != 1) return;
+        frames = new java.util.ArrayList<>();
+        boolean good = works(a, b);
         exchange(a, b);
+        int[][] swap = new int[4][64];
+        swap[0] = cells.clone();
+        swap[1][a] = b % 8 - a % 8;
+        swap[2][a] = b / 8 - a / 8;
+        swap[1][b] = -swap[1][a];
+        swap[2][b] = -swap[2][a];
+        frames.add(swap);
+        if (!good) {
+            exchange(a, b);
+            int[][] back = {cells.clone(), swap[1], swap[2], new int[64]};
+            frames.add(back);
+            animate(300);
+            return;
+        }
         moves--;
         int chain = 1;
         for (boolean[] hit = matches(); any(hit); hit = matches(), chain++) {
+            int[][] pop = new int[4][64], fall = new int[4][64];
+            pop[0] = cells.clone();
             for (int i = 0; i < 64; i++) {
                 if (hit[i]) {
+                    pop[3][i] = 1;
                     cells[i] = -1;
                     points += 10 * chain;
                 }
             }
             for (int c = 0; c < 8; c++) {
                 int to = 7;
-                for (int r = 7; r >= 0; r--) if (cells[r * 8 + c] >= 0) cells[to-- * 8 + c] = cells[r * 8 + c];
-                while (to >= 0) cells[to-- * 8 + c] = random.nextInt(6);
+                for (int r = 7; r >= 0; r--) {
+                    if (cells[r * 8 + c] < 0) continue;
+                    cells[to * 8 + c] = cells[r * 8 + c];
+                    fall[2][to * 8 + c] = r - to;
+                    to--;
+                }
+                for (int gap = to + 1; to >= 0; to--) {
+                    cells[to * 8 + c] = random.nextInt(kinds());
+                    fall[2][to * 8 + c] = -gap;
+                }
             }
+            fall[0] = cells.clone();
+            frames.add(pop);
+            frames.add(fall);
         }
+        animate(170 * frames.size());
         if (points >= target()) win();
         else if (moves == 0) over = true;
         else if (!possible()) fill();
     }
 
-    private int target() { return new int[]{1000, 1800, 2600}[level]; }
+    private int target() { return new int[]{1500, 2000, 2800}[level] + Math.min(stage - 1, 20) * 100; }
 
     void tap(float x, float y, float w, float h) {
         int at = new Grid(w, h, 8, 8).at(x, y);
-        if (at < 0) return;
+        if (at < 0 || t < 1) return;
         if (selected >= 0 && Math.abs(selected / 8 - at / 8) + Math.abs(selected % 8 - at % 8) == 1) {
             trade(selected, at);
             selected = -1;
@@ -90,9 +127,8 @@ final class Match extends Game {
     }
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
-        Grid g = new Grid(w, h, 8, 8);
-        int a = g.at(x1, y1);
-        if (a < 0) return;
+        int a = new Grid(w, h, 8, 8).at(x1, y1);
+        if (a < 0 || t < 1) return;
         float dx = x2 - x1, dy = y2 - y1;
         int c = a % 8, r = a / 8;
         if (Math.abs(dx) > Math.abs(dy)) c += dx > 0 ? 1 : -1;
@@ -105,15 +141,30 @@ final class Match extends Game {
 
     String status() { return (won ? "You win! " : over ? "Out of moves. " : "") + "Score " + points + " / " + target() + " · Moves " + moves; }
 
-    String help() { return "Swap two neighbors to line up three or more of a kind. Reach the target score before the moves run out. Chains score more."; }
+    String help() { return "Swap two neighbors to make a line of three or a 2×2 square. Reach the target score before the moves run out. Chains score more."; }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, 8, 8);
-        float s = g.cell, r = s * .34f;
+        float s = g.cell, u = 0;
+        int[][] frame = null;
+        if (t < 1 && frames != null) {
+            float at = t * frames.size();
+            frame = frames.get(Math.min(frames.size() - 1, (int) at));
+            u = at - (int) at;
+        }
         for (int i = 0; i < 64; i++) {
-            float x = g.x(i % 8) + s / 2, y = g.y(i / 8) + s / 2;
-            p.rect(x - s / 2 + 1, y - s / 2 + 1, s - 2, s - 2, s * .12f, i == selected ? p.line() : p.surface());
-            Shapes.draw(p, cells[i], x, y, r);
+            p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .12f, i == selected ? p.line() : p.surface());
+        }
+        for (int i = 0; i < 64; i++) {
+            float x = g.x(i % 8) + s / 2, y = g.y(i / 8) + s / 2, r = s * .34f;
+            int kind = cells[i];
+            if (frame != null) {
+                kind = frame[0][i];
+                x += frame[1][i] * s * (1 - u);
+                y += frame[2][i] * s * (1 - u);
+                if (frame[3][i] == 1) r *= 1 - u;
+            }
+            if (y > g.y(0)) Shapes.draw(p, kind, x, y, r);
         }
     }
 }
