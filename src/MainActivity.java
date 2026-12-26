@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
             if (game == null || game.tickMillis() == 0) return;
             if (resumed && !paused && pane == null && !game.over) {
                 game.tick();
+                record();
                 refresh();
             }
             handler.postDelayed(this, game.tickMillis());
@@ -95,7 +96,7 @@ public class MainActivity extends Activity {
 
     protected void onPause() {
         resumed = false;
-        if (game != null && game.tickMillis() > 0) paused = true;
+        if (game != null && game.realtime()) paused = true;
         save();
         refresh();
         super.onPause();
@@ -174,13 +175,18 @@ public class MainActivity extends Activity {
         list.setPadding(dp(8), dp(8), dp(8), dp(8));
         LinearLayout row = null;
         for (int i = 0; i < Game.IDS.length; i++) {
-            if (i % 2 == 0) {
+            if (i % 3 == 0) {
                 row = new LinearLayout(this);
                 list.addView(row);
             }
-            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, dp(128), 1);
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, dp(132), 1);
             place.setMargins(dp(4), dp(4), dp(4), dp(4));
             row.addView(card(i), place);
+        }
+        for (int i = Game.IDS.length; i % 3 != 0; i++) {
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, dp(132), 1);
+            place.setMargins(dp(4), dp(4), dp(4), dp(4));
+            row.addView(new View(this), place);
         }
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
@@ -198,12 +204,13 @@ public class MainActivity extends Activity {
         fill.setCornerRadius(dp(12));
         card.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), fill, null));
         card.addView(new Glyph(this, at), square(52));
-        TextView name = plain(Game.NAMES[at], 15, text);
+        TextView name = plain(Game.NAMES[at], 13, text);
+        name.setSingleLine();
         name.setTypeface(null, Typeface.BOLD);
         name.setGravity(Gravity.CENTER);
         name.setPadding(0, dp(6), 0, 0);
         card.addView(name);
-        TextView stat = plain(stat(Game.IDS[at]), 12, muted);
+        TextView stat = plain(stat(Game.IDS[at]), 11, muted);
         stat.setGravity(Gravity.CENTER);
         card.addView(stat);
         card.setOnClickListener(v -> open(at));
@@ -212,9 +219,12 @@ public class MainActivity extends Activity {
 
     private String stat(String id) {
         int level = prefs.getInt("level_" + id, 0);
-        String best = id.equals("tetris") || id.equals("breakout") || id.equals("match") ? "Best " + prefs.getInt("best_" + id + level, 0)
-                : "Wins " + prefs.getInt("wins_" + id + level, 0);
-        return new String[]{"Easy", "Medium", "Hard"}[level] + " · " + best;
+        return "Level " + prefs.getInt("stage_" + id + level, 1) + " · " + new String[]{"Easy", "Med", "Hard"}[level];
+    }
+
+    private Game build(String id) {
+        int level = prefs.getInt("level_" + id, 0);
+        return Game.create(id, level, prefs.getInt("stage_" + id + level, 1));
     }
 
     private File file() { return new File(getFilesDir(), "save_" + Game.IDS[index]); }
@@ -227,16 +237,16 @@ public class MainActivity extends Activity {
             loaded = Game.unpack(new AtomicFile(file()).readFully());
         } catch (Exception ignored) {}
         past.clear();
-        game = loaded != null ? loaded : Game.create(Game.IDS[at], prefs.getInt("level_" + Game.IDS[at], 0));
+        game = loaded != null && !loaded.won ? loaded : build(Game.IDS[at]);
         counted = game.over;
-        paused = loaded != null && game.tickMillis() > 0;
+        paused = loaded == game && game.realtime();
         buildGame();
         start();
     }
 
     private void fresh() {
         past.clear();
-        game = Game.create(Game.IDS[index], prefs.getInt("level_" + Game.IDS[index], 0));
+        game = build(Game.IDS[index]);
         counted = false;
         paused = false;
         buildActions();
@@ -280,8 +290,8 @@ public class MainActivity extends Activity {
 
     private void buildActions() {
         actions.removeAllViews();
-        String[] names = game.actions();
-        int per = names.length > 6 ? 6 : names.length;
+        String[] names = game.actions(), icons = game.icons();
+        int per = names.length > 20 ? 7 : names.length > 6 ? 6 : names.length;
         LinearLayout row = null;
         for (int i = 0; i < names.length; i++) {
             if (i % per == 0) {
@@ -289,34 +299,51 @@ public class MainActivity extends Activity {
                 actions.addView(row);
             }
             final int at = i;
-            TextView key = plain(names[i], 15, text);
-            key.setGravity(Gravity.CENTER);
+            View key;
+            if (icons != null) {
+                Icon icon = new Icon(this, icons[i], text);
+                icon.setContentDescription(names[i]);
+                key = icon;
+            } else {
+                TextView label = plain(names[i], 15, text);
+                label.setGravity(Gravity.CENTER);
+                key = label;
+            }
             key.setOnClickListener(v -> {
                 if (paused) paused = false;
                 byte[] before = game.pack();
                 game.action(at);
                 after(before);
             });
-            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, dp(48), 1);
-            place.setMargins(dp(3), dp(3), dp(3), dp(3));
+            LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, dp(names.length > 20 ? 42 : 48), 1);
+            place.setMargins(dp(2), dp(2), dp(2), dp(2));
             row.addView(key, place);
+        }
+        for (int i = names.length; per > 0 && i % per != 0; i++) {
+            row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         }
     }
 
     private void refresh() {
         if (game == null || status == null) return;
-        status.setText(paused && !game.over ? "Paused · touch to resume" : game.status());
+        status.setText(paused && !game.over ? "Paused · touch to resume" : "Level " + game.stage + " · " + game.status());
+        String[] names = game.actions();
         int at = 0;
         for (int r = 0; r < actions.getChildCount(); r++) {
             LinearLayout row = (LinearLayout) actions.getChildAt(r);
-            for (int i = 0; i < row.getChildCount(); i++, at++) {
-                TextView key = (TextView) row.getChildAt(i);
-                boolean on = at == game.selectedAction();
+            for (int i = 0; i < row.getChildCount() && at < names.length; i++, at++) {
+                View key = row.getChildAt(i);
+                boolean on = at == game.selectedAction(), usable = game.enabled(at);
                 GradientDrawable fill = new GradientDrawable();
                 fill.setColor(on ? accent : surface);
                 fill.setStroke(dp(1), line);
                 fill.setCornerRadius(dp(8));
-                key.setTextColor(on ? Color.WHITE : text);
+                if (key instanceof TextView) {
+                    ((TextView) key).setText(names[at]);
+                    ((TextView) key).setTextColor(on ? Color.WHITE : text);
+                }
+                key.setEnabled(usable);
+                key.setAlpha(usable ? 1f : .3f);
                 key.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), fill, null));
             }
         }
@@ -336,11 +363,24 @@ public class MainActivity extends Activity {
     private void record() {
         if (!game.over || counted) return;
         counted = true;
-        String key = Game.IDS[index] + game.level;
-        SharedPreferences.Editor edit = prefs.edit();
-        if (game.won) edit.putInt("wins_" + key, prefs.getInt("wins_" + key, 0) + 1);
-        if (game.score() > prefs.getInt("best_" + key, 0)) edit.putInt("best_" + key, game.score());
-        edit.apply();
+        if (!game.won) return;
+        final Game finished = game;
+        prefs.edit().putInt("stage_" + Game.IDS[index] + game.level, game.stage + 1).apply();
+        save();
+        handler.postDelayed(() -> {
+            if (game == finished && !isDestroyed()) advance();
+        }, 1800);
+    }
+
+    private void advance() {
+        Game finished = game;
+        past.clear();
+        game = build(Game.IDS[index]);
+        game.carry(finished);
+        counted = false;
+        paused = game.realtime();
+        buildActions();
+        start();
         save();
     }
 
@@ -492,7 +532,10 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas canvas) {
             if (game == null) return;
             pen.canvas = canvas;
+            boolean moving = game.advance(android.os.SystemClock.uptimeMillis());
+            canvas.clipRect(0, 0, getWidth(), getHeight());
             game.draw(pen, getWidth(), getHeight());
+            if (moving) postInvalidateOnAnimation();
         }
 
         public boolean onTouchEvent(MotionEvent e) {
@@ -500,6 +543,7 @@ public class MainActivity extends Activity {
             float x = e.getX(), y = e.getY(), w = getWidth(), h = getHeight();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (game.won) return false;
                     paused = false;
                     downX = x;
                     downY = y;
@@ -521,13 +565,18 @@ public class MainActivity extends Activity {
                     break;
                 case MotionEvent.ACTION_UP:
                     handler.removeCallbacks(hold);
-                    if (held) break;
+                    if (held) {
+                        game.release();
+                        break;
+                    }
                     if (dragged) game.swipe(downX, downY, x, y, w, h);
                     else game.tap(x, y, w, h);
+                    game.release();
                     after(before);
                     break;
                 case MotionEvent.ACTION_CANCEL:
                     handler.removeCallbacks(hold);
+                    game.release();
                     break;
                 default:
                     break;
@@ -547,33 +596,7 @@ public class MainActivity extends Activity {
 
         protected void onDraw(Canvas canvas) {
             pen.canvas = canvas;
-            float s = getWidth() / 10f;
-            String[] marks = {"9", "✱", "♞\uFE0E", "", "中", "♠\uFE0E", "", "", "", "", "", ""};
-            if (!marks[at].isEmpty()) {
-                pen.rect(0, 0, s * 10, s * 10, s * 2, line);
-                pen.write(marks[at], s * 5, s * 5, s * 6.5f, text);
-            } else if (at == 3 || at == 11) {
-                for (int i = 0; i < 4; i++) Shapes.draw(pen, at == 3 ? i : i / 3 + 2, s * (2.5f + i % 2 * 5), s * (2.5f + i / 2 * 5), s * 2);
-            } else if (at == 6) {
-                for (int i = 0; i < 3; i++) {
-                    pen.rect(s * (.8f + i * 3.2f), s, s * 2, s * 8, s, line);
-                    pen.rect(s * (1.1f + i * 3.2f), s * (3 + i), s * 1.4f, s * (5.7f - i), s * .7f, Game.PALETTE[i]);
-                }
-            } else if (at == 7) {
-                for (int i = 0; i < 6; i++) pen.rect(s * (.5f + i % 3 * 3.1f), s * (1 + i / 3 * 1.8f), s * 2.8f, s * 1.4f, s * .3f, Game.PALETTE[i / 3]);
-                pen.circle(s * 5, s * 6.3f, s * .8f, text);
-                pen.rect(s * 2.5f, s * 8.3f, s * 5, s, s * .5f, accent);
-            } else if (at == 10) {
-                pen.line(s * 2, s * 2, s * 8, s * 2, s * 1.4f, accent);
-                pen.line(s * 8, s * 2, s * 8, s * 5, s * 1.4f, accent);
-                pen.line(s * 8, s * 5, s * 2, s * 5, s * 1.4f, accent);
-                pen.line(s * 2, s * 5, s * 2, s * 8, s * 1.4f, accent);
-                pen.line(s * 2, s * 8, s * 7, s * 8, s * 1.4f, accent);
-            } else {
-                int[] cells = at == 8 ? new int[]{0, 2, 4, 6, 8} : new int[]{3, 4, 5, 7};
-                for (int i = 0; i < 9; i++) pen.rect(s * (.5f + i % 3 * 3), s * (.5f + i / 3 * 3), s * 2.8f, s * 2.8f, s * .4f, line);
-                for (int i : cells) pen.rect(s * (.5f + i % 3 * 3), s * (.5f + i / 3 * 3), s * 2.8f, s * 2.8f, s * .4f, at == 8 ? accent : Game.PALETTE[4]);
-            }
+            Glyphs.draw(pen, Game.IDS[at], getWidth());
         }
     }
 
