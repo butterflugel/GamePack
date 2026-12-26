@@ -8,6 +8,8 @@ final class FreeCell extends Game {
     int slots;
     transient int fromPile = -1, fromCard = -1, fromCell = -1;
 
+    transient java.util.HashMap<Integer, float[]> shown, from;
+
     void reset() { clear(); }
 
     void start() {
@@ -42,6 +44,7 @@ final class FreeCell extends Game {
                     if (i < 8) piles.get(i).remove(piles.get(i).size() - 1);
                     else cells[i - 8] = -1;
                     moved = true;
+                    clear();
                 }
             }
         }
@@ -63,6 +66,8 @@ final class FreeCell extends Game {
         float[] s = size(w, h);
         int column = (int) Math.floor((x - s[2]) / s[0]);
         if (over || column < 0 || column > 7) return;
+        from = shown == null ? null : new java.util.HashMap<>(shown);
+        animate(220);
         if (y < s[1]) top(column);
         else if (y > s[1] * 1.2f) pile(column, y, s[1], h);
         if (!over) collect();
@@ -151,13 +156,14 @@ final class FreeCell extends Game {
     String help() { return "Stack cards downward in alternating colors. Free cells (top left) hold one card each. Tap a card, then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
 
     private void card(Pen p, int card, float x, float y, float cw, float ch, boolean chosen) {
-        p.rect(x + 1, y, cw - 2, ch, cw * .12f, chosen ? 0xFF99E9F2 : 0xFFFFFFFF);
-        p.frame(x + 1, y, cw - 2, ch, cw * .12f, 2, 0xFF495057);
-        String rank = new String[]{"A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"}[card % 13];
-        String suit = new String[]{"♠", "♥", "♦", "♣"}[card / 13] + "\uFE0E";
-        int color = red(card) ? 0xFFC92A2A : 0xFF212529;
-        p.write(rank + suit, x + cw / 2, y + ch * .18f, cw * .36f, color);
-        p.write(suit, x + cw / 2, y + ch * .62f, cw * .6f, color);
+        if (shown == null) shown = new java.util.HashMap<>();
+        shown.put(card, new float[]{x, y});
+        float[] was = from == null ? null : from.get(card);
+        if (t < 1 && was != null) {
+            x = was[0] + (x - was[0]) * ease();
+            y = was[1] + (y - was[1]) * ease();
+        }
+        Cards.draw(p, card, x, y, cw, ch, chosen);
     }
 
     void draw(Pen p, float w, float h) {
