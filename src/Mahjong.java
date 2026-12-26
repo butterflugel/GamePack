@@ -88,7 +88,12 @@ final class Mahjong extends Game {
         return null;
     }
 
+    transient int popA = -1, popB = -1;
+
     void remove(int a, int b) {
+        popA = a;
+        popB = b;
+        animate(300);
         tiles.get(a)[4] = tiles.get(b)[4] = 1;
         selected = hintA = hintB = -1;
         for (int[] t : tiles) if (t[4] == 0) return;
@@ -143,23 +148,58 @@ final class Mahjong extends Game {
 
     void draw(Pen p, float w, float h) {
         boolean[] gone = gone();
-        String[] honors = {"E", "S", "W", "N", "中", "發", "□"};
-        String[] suits = {"●", "∥", "萬"};
-        int[] colors = {0xFF1C7ED6, 0xFF2F9E44, 0xFFC92A2A};
         for (int i = 0; i < tiles.size(); i++) {
-            if (gone[i]) continue;
+            boolean popping = t < 1 && (i == popA || i == popB);
+            if (gone[i] && !popping) continue;
             float[] b = box(i, w, h);
-            int face = tiles.get(i)[3];
-            int fill = i == selected ? 0xFF99E9F2 : i == hintA || i == hintB ? 0xFFFFE066 : free(i, gone) ? 0xFFFFF9EC : 0xFFC9C4B8;
-            p.rect(b[0], b[1], b[2], b[3], b[2] * .14f, fill);
-            p.frame(b[0], b[1], b[2], b[3], b[2] * .14f, 2, 0xFF5C5648);
-            float cx = b[0] + b[2] / 2;
-            if (face < 27) {
-                p.write("" + (face % 9 + 1), cx, b[1] + b[3] * .32f, b[2] * .55f, 0xFF212529);
-                p.write(suits[face / 9], cx, b[1] + b[3] * .72f, b[2] * .5f, colors[face / 9]);
-            } else {
-                p.write(honors[face - 27], cx, b[1] + b[3] / 2, b[2] * .65f, face == 31 ? 0xFFC92A2A : face == 32 ? 0xFF2F9E44 : 0xFF1864AB);
+            if (popping) {
+                float k = ease() / 2;
+                b = new float[]{b[0] + b[2] * k, b[1] + b[3] * k, b[2] * (1 - ease()), b[3] * (1 - ease())};
             }
+            float depth = b[2] * .11f, radius = b[2] * .14f;
+            p.rect(b[0] - depth, b[1] + depth, b[2], b[3], radius, 0xFF1E5B45);
+            p.rect(b[0] - depth / 2, b[1] + depth / 2, b[2], b[3], radius, 0xFFD9CBA5);
+            int fill = i == selected ? 0xFF99E9F2 : i == hintA || i == hintB ? 0xFFFFE066 : gone[i] || free(i, gone) ? 0xFFFFF9EA : 0xFFCFC8B6;
+            p.rect(b[0], b[1], b[2], b[3], radius, fill);
+            p.frame(b[0], b[1], b[2], b[3], radius, 1.5f, 0xFF8A7F65);
+            face(p, tiles.get(i)[3], b[0] + b[2] * .1f, b[1] + b[3] * .08f, b[2] * .8f, b[3] * .84f);
+        }
+    }
+
+    private void face(Pen p, int face, float x, float y, float w, float h) {
+        String[] numbers = {"一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        int red = 0xFFC0262C, green = 0xFF22803A, blue = 0xFF1A5FA8;
+        float cx = x + w / 2, cy = y + h / 2;
+        if (face < 18) {
+            int count = face % 9 + 1;
+            int cols = count < 4 ? 1 : count == 4 ? 2 : count < 7 ? 2 : 3;
+            int rows = (count + cols - 1) / cols;
+            for (int k = 0; k < count; k++) {
+                int row = k / cols, inRow = Math.min(cols, count - row * cols);
+                float px = cx + (k % cols - (inRow - 1) / 2f) * w / Math.max(2, cols);
+                float py = y + (row + .5f) * h / rows;
+                int color = k % 3 == 0 ? blue : k % 3 == 1 ? red : green;
+                if (face < 9) {
+                    float r = Math.min(w / Math.max(2, cols), h / Math.max(2, rows)) * .42f;
+                    p.circle(px, py, r, color);
+                    p.circle(px, py, r * .55f, 0xFFFFF9EA);
+                    p.circle(px, py, r * .25f, color);
+                } else {
+                    float tall = h / Math.max(2, rows) * .72f, wide = w * .14f;
+                    p.rect(px - wide / 2, py - tall / 2, wide, tall, wide / 2, count == 1 ? red : green);
+                    p.line(px - wide / 2, py, px + wide / 2, py, wide * .25f, 0xFFFFF9EA);
+                }
+            }
+        } else if (face < 27) {
+            p.write(numbers[face - 18], cx, y + h * .28f, w * .62f, 0xFF212529);
+            p.write("萬", cx, y + h * .73f, w * .62f, red);
+        } else if (face < 31) {
+            p.write(new String[]{"東", "南", "西", "北"}[face - 27], cx, cy, w * .85f, 0xFF212529);
+        } else if (face < 33) {
+            p.write(face == 31 ? "中" : "發", cx, cy, w * .85f, face == 31 ? red : green);
+        } else {
+            p.frame(x + w * .08f, y + h * .12f, w * .84f, h * .76f, w * .12f, w * .09f, blue);
+            p.frame(x + w * .24f, y + h * .24f, w * .52f, h * .52f, w * .06f, w * .04f, blue);
         }
     }
 }
