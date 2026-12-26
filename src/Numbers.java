@@ -1,0 +1,121 @@
+package com.butterflugel.gamepack;
+
+import java.util.*;
+
+final class Numbers extends Game {
+    ArrayList<Integer> cells = new ArrayList<>();
+    int adds;
+    transient int selected = -1, hintA = -1, hintB = -1;
+    transient float scroll, dragY = -1;
+
+    void reset() {
+        selected = hintA = hintB = -1;
+        dragY = -1;
+    }
+
+    void start() {
+        for (int i = 0; i < new int[]{27, 36, 45}[level]; i++) cells.add(1 + random.nextInt(9));
+        adds = new int[]{6, 5, 4}[level];
+    }
+
+    boolean pairs(int a, int b) {
+        if (a == b) return false;
+        int low = Math.min(a, b), high = Math.max(a, b), x = cells.get(low), y = cells.get(high);
+        if (x == 0 || y == 0 || x != y && x + y != 10) return false;
+        int rows = high / 9 - low / 9, cols = high % 9 - low % 9;
+        if (clear(low, high, 1)) return true;
+        if (cols == 0 && clear(low, high, 9)) return true;
+        if (rows > 0 && rows == cols && clear(low, high, 10)) return true;
+        return rows > 0 && rows == -cols && clear(low, high, 8);
+    }
+
+    private boolean clear(int low, int high, int step) {
+        for (int i = low + step; i < high; i += step) if (cells.get(i) != 0) return false;
+        return true;
+    }
+
+    int[] find() {
+        for (int i = 0; i < cells.size(); i++) {
+            if (cells.get(i) == 0) continue;
+            for (int j = i + 1; j < cells.size(); j++) if (pairs(i, j)) return new int[]{i, j};
+        }
+        return null;
+    }
+
+    private void remove(int a, int b) {
+        cells.set(a, 0);
+        cells.set(b, 0);
+        for (int row = (cells.size() - 1) / 9; row >= 0; row--) {
+            int end = Math.min(cells.size(), row * 9 + 9);
+            boolean empty = true;
+            for (int i = row * 9; i < end; i++) empty &= cells.get(i) == 0;
+            if (empty) cells.subList(row * 9, end).clear();
+        }
+        if (cells.isEmpty()) win();
+    }
+
+    private void judge() {
+        if (!over && adds == 0 && find() == null) over = true;
+    }
+
+    String[] actions() { return new String[]{"Add numbers (" + adds + ")", "Hint"}; }
+
+    boolean enabled(int a) { return a == 1 || adds > 0; }
+
+    void action(int a) {
+        if (over) return;
+        if (a == 0 && adds > 0) {
+            adds--;
+            List<Integer> rest = new ArrayList<>(cells);
+            rest.removeIf(v -> v == 0);
+            cells.addAll(rest);
+            selected = -1;
+        } else if (a == 1) {
+            int[] found = find();
+            if (found != null) {
+                hintA = found[0];
+                hintB = found[1];
+                scroll = found[0] / 9 - 2;
+            }
+        }
+        judge();
+    }
+
+    void tap(float x, float y, float w, float h) {
+        float s = w / 9;
+        int at = (int) (y / s + scroll) * 9 + (int) (x / s);
+        if (over || at < 0 || at >= cells.size() || cells.get(at) == 0) return;
+        hintA = hintB = -1;
+        if (selected >= 0 && selected < cells.size() && pairs(selected, at)) {
+            remove(selected, at);
+            selected = -1;
+            judge();
+        } else selected = selected == at ? -1 : at;
+    }
+
+    void move(float x, float y, float w, float h) {
+        float s = w / 9;
+        if (dragY >= 0) scroll += (dragY - y) / s;
+        scroll = Math.max(0, Math.min(scroll, (cells.size() + 8) / 9 - h / s + 1));
+        dragY = y;
+    }
+
+    void release() { dragY = -1; }
+
+    String status() { return won ? "All cleared!" : over ? "No moves left" : "Match equal numbers or pairs making 10"; }
+
+    String help() { return "Cross out two numbers that are equal or add to 10. They must be neighbors in a row, column or diagonal, or follow each other in reading order, with only cleared cells between. Add numbers copies what is left to the end. Drag to scroll."; }
+
+    void draw(Pen p, float w, float h) {
+        float s = w / 9;
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, (cells.size() + 8) / 9 - h / s + 1)));
+        for (int i = 0; i < cells.size(); i++) {
+            float x = i % 9 * s, y = (i / 9 - scroll) * s;
+            if (y < -.5f || y > h - s * .5f) continue;
+            int color = i == selected ? p.accent() : i == hintA || i == hintB ? 0xFFF08C00 : p.surface();
+            p.rect(x + 2, y + 2, s - 4, s - 4, s * .16f, color);
+            int v = cells.get(i);
+            if (v != 0) p.write("" + v, x + s / 2, y + s / 2, s * .55f, i == selected ? 0xFFFFFFFF : p.text());
+        }
+    }
+}
