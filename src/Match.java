@@ -4,11 +4,26 @@ final class Match extends Game {
     final int[] cells = new int[64];
     transient int selected = -1;
     transient java.util.ArrayList<int[][]> frames;
-    int moves = 22, points;
+    int timeLeft, points;
 
     void reset() { selected = -1; }
 
-    void start() { fill(); }
+    void start() {
+        timeLeft = new int[]{75000, 60000, 50000}[level];
+        fill();
+    }
+
+    boolean undoable() { return false; }
+
+    boolean realtime() { return true; }
+
+    int tickMillis() { return 100; }
+
+    void tick() {
+        if (over) return;
+        timeLeft = Math.max(0, timeLeft - 100);
+        if (timeLeft == 0) over = true;
+    }
 
     private int kinds() { return level == 0 ? 6 : 7; }
 
@@ -80,7 +95,6 @@ final class Match extends Game {
             animate(300);
             return;
         }
-        moves--;
         int chain = 1;
         for (boolean[] hit = matches(); any(hit); hit = matches(), chain++) {
             int[][] pop = new int[4][64], fall = new int[4][64];
@@ -90,6 +104,7 @@ final class Match extends Game {
                     pop[3][i] = 1;
                     cells[i] = -1;
                     points += 10 * chain;
+                    timeLeft = Math.min(90000, timeLeft + Math.max(80, 320 - points / 15));
                 }
             }
             for (int c = 0; c < 8; c++) {
@@ -111,14 +126,13 @@ final class Match extends Game {
         }
         animate(170 * frames.size());
         if (points >= target()) win();
-        else if (moves == 0) over = true;
         else if (!possible()) fill();
     }
 
     private int target() { return new int[]{1500, 2000, 2800}[level] + Math.min(stage - 1, 20) * 100; }
 
     void tap(float x, float y, float w, float h) {
-        int at = new Grid(w, h, 8, 8).at(x, y);
+        int at = new Grid(w, h - 20, 8, 8).at(x, y);
         if (at < 0 || t < 1) return;
         if (selected >= 0 && Math.abs(selected / 8 - at / 8) + Math.abs(selected % 8 - at % 8) == 1) {
             trade(selected, at);
@@ -127,7 +141,7 @@ final class Match extends Game {
     }
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
-        int a = new Grid(w, h, 8, 8).at(x1, y1);
+        int a = new Grid(w, h - 20, 8, 8).at(x1, y1);
         if (a < 0 || t < 1) return;
         float dx = x2 - x1, dy = y2 - y1;
         int c = a % 8, r = a / 8;
@@ -139,12 +153,12 @@ final class Match extends Game {
 
     int score() { return points; }
 
-    String status() { return (won ? "You win! " : over ? "Out of moves. " : "") + "Score " + points + " / " + target() + " · Moves " + moves; }
+    String status() { return (won ? "You win! " : over ? "Time is up. " : "") + "Score " + points + " / " + target() + " · " + (timeLeft + 999) / 1000 + "s"; }
 
-    String help() { return "Swap two neighbors to make a line of three or a 2×2 square. Reach the target score before the moves run out. Chains score more."; }
+    String help() { return "Swap two neighbors to make a line of three or a 2×2 square. Reach the target score before time runs out. Matches add time, but less as your score climbs. Chains score more."; }
 
     void draw(Pen p, float w, float h) {
-        Grid g = new Grid(w, h, 8, 8);
+        Grid g = new Grid(w, h - 20, 8, 8);
         float s = g.cell, u = 0;
         int[][] frame = null;
         if (t < 1 && frames != null) {
@@ -155,6 +169,7 @@ final class Match extends Game {
         for (int i = 0; i < 64; i++) {
             p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .12f, i == selected ? p.line() : p.surface());
         }
+        p.rect(g.x(0), g.y(8) + 4, s * 8 * Math.min(1, timeLeft / 90000f), 10, 5, timeLeft < 10000 ? p.danger() : p.accent());
         for (int i = 0; i < 64; i++) {
             float x = g.x(i % 8) + s / 2, y = g.y(i / 8) + s / 2, r = s * .34f;
             int kind = cells[i];
