@@ -8,10 +8,10 @@ abstract class Game implements Serializable {
             0xFF0C8599, 0xFFE64980, 0xFF846358, 0xFF5C7CFA, 0xFF82C91E};
     static final String[] IDS = {"sudoku", "mines", "chess", "match", "mahjong", "freecell",
             "water", "breakout", "nonogram", "tetris", "fill", "pointers",
-            "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "solitaire", "twenty"};
+            "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "twenty", "sokoban", "hanoi", "slide", "words"};
     static final String[] NAMES = {"Sudoku", "Minesweeper", "Chess", "Match Three", "Mahjong", "FreeCell",
             "Water Sort", "Breakout", "Nonogram", "Tetris", "Block Fill", "Pointers",
-            "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "Solitaire", "2048"};
+            "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "2048", "Sokoban", "Tower of Hanoi", "Sliding Puzzle", "Word Search"};
 
     final Random random = new Random();
     int level, stage = 1;
@@ -42,8 +42,11 @@ abstract class Game implements Serializable {
             case "snake": g = new Snake(); break;
             case "numbers": g = new Numbers(); break;
             case "connect": g = new Connect(); break;
-            case "solitaire": g = new Solitaire(); break;
-            default: g = new Twenty();
+            case "twenty": g = new Twenty(); break;
+            case "sokoban": g = new Sokoban(); break;
+            case "hanoi": g = new Hanoi(); break;
+            case "slide": g = new Slide(); break;
+            default: g = new WordSearch();
         }
         g.level = level;
         g.stage = stage;
@@ -93,6 +96,7 @@ abstract class Game implements Serializable {
     float ease() { return 1 - (1 - t) * (1 - t); }
 
     void release() {}
+    boolean holds() { return false; }
     void carry(Game previous) {}
     boolean realtime() { return false; }
     boolean enabled(int action) { return true; }
