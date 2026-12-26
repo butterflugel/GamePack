@@ -7,6 +7,9 @@ final class Nonogram extends Game {
     int[] cells;
     int[][] rowClues, colClues;
     transient boolean marking;
+    transient int paint = -1;
+
+    void reset() { paint = -1; }
 
     void start() {
         n = new int[]{5, 10, 12}[level];
@@ -85,22 +88,40 @@ final class Nonogram extends Game {
         return Arrays.equals(clue(line), k < n ? rowClues[k] : colClues[k - n]);
     }
 
-    private Grid grid(float w, float h) { return new Grid(w, h, n + margin(), n + margin()); }
+    private int longest(int[][] clues) {
+        int most = 1;
+        for (int[] c : clues) most = Math.max(most, c.length);
+        return most;
+    }
 
-    private int margin() { return n == 5 ? 2 : 4; }
+    private float[] layout(float w, float h) {
+        float wide = longest(rowClues) * .62f + .2f, tall = longest(colClues) * .68f + .2f;
+        float s = Math.min(w / (n + wide), h / (n + tall));
+        return new float[]{s, (w - s * (n + wide)) / 2 + s * wide, (h - s * (n + tall)) / 2 + s * tall};
+    }
 
-    void tap(float x, float y, float w, float h) {
-        Grid g = grid(w, h);
-        int at = g.at(x, y);
-        int c = at % g.cols - margin(), r = at / g.cols - margin();
-        if (over || at < 0 || c < 0 || r < 0) return;
-        int value = marking ? 2 : 1, i = r * n + c;
-        cells[i] = cells[i] == value ? 0 : value;
+    private void put(float x, float y, float w, float h) {
+        float[] l = layout(w, h);
+        int c = (int) Math.floor((x - l[1]) / l[0]), r = (int) Math.floor((y - l[2]) / l[0]);
+        if (over || c < 0 || r < 0 || c >= n || r >= n) return;
+        int i = r * n + c, value = marking ? 2 : 1;
+        if (paint < 0) paint = cells[i] == value ? 0 : value;
+        cells[i] = paint;
         for (int k = 0; k < n * 2; k++) if (!matches(k)) return;
         win();
     }
 
-    String[] actions() { return new String[]{"Fill", "Mark ✕"}; }
+    void tap(float x, float y, float w, float h) {
+        paint = -1;
+        put(x, y, w, h);
+        paint = -1;
+    }
+
+    void move(float x, float y, float w, float h) { put(x, y, w, h); }
+
+    void release() { paint = -1; }
+
+    String[] actions() { return new String[]{"Fill", "Mark"}; }
 
     int selectedAction() { return marking ? 1 : 0; }
 
@@ -108,27 +129,25 @@ final class Nonogram extends Game {
 
     String status() { return won ? "Picture complete!" : "Fill cells to match the numbers"; }
 
-    String help() { return "Each number is a run of filled cells in that row or column, in order, with at least one gap between runs. Use Mark ✕ for cells you know are empty. Pictures are randomly generated patterns."; }
+    String help() { return "Each number is a run of filled cells in that row or column, in order, with at least one gap between runs. Drag to fill or mark several cells. Use Mark for cells you know are empty. Pictures are randomly generated patterns."; }
 
     void draw(Pen p, float w, float h) {
-        Grid g = grid(w, h);
-        float s = g.cell;
-        int m = margin();
+        float[] l = layout(w, h);
+        float s = l[0], left = l[1], top = l[2];
         for (int k = 0; k < n; k++) {
-            float along = g.x(m + k) + s / 2, down = g.y(m + k) + s / 2;
-            int[] row = rowClues[k], col = colClues[k];
-            StringBuilder text = new StringBuilder();
-            for (int v : row) text.append(text.length() == 0 ? "" : " ").append(v);
-            float size = Math.min(s * .5f, s * m * 1.6f / Math.max(1, text.length()));
-            p.write(row.length == 0 ? "0" : text.toString(), g.x(0) + s * m / 2, down, size, matches(k) ? p.muted() : p.text());
-            float gap = Math.min(s * .6f, s * m / Math.max(1, col.length));
-            for (int i = 0; i < Math.max(1, col.length); i++) {
-                p.write(col.length == 0 ? "0" : "" + col[i], along, g.y(m) - gap * (Math.max(1, col.length) - i - .5f),
-                        Math.min(s * .5f, gap * .9f), matches(n + k) ? p.muted() : p.text());
+            int[] row = rowClues[k].length == 0 ? new int[]{0} : rowClues[k];
+            int[] col = colClues[k].length == 0 ? new int[]{0} : colClues[k];
+            for (int i = 0; i < row.length; i++) {
+                p.write("" + row[i], left - (row.length - i - .5f) * s * .62f - s * .1f, top + (k + .5f) * s, s * .5f,
+                        matches(k) ? p.muted() : p.text());
+            }
+            for (int i = 0; i < col.length; i++) {
+                p.write("" + col[i], left + (k + .5f) * s, top - (col.length - i - .5f) * s * .68f - s * .1f, s * .5f,
+                        matches(n + k) ? p.muted() : p.text());
             }
         }
         for (int i = 0; i < n * n; i++) {
-            float x = g.x(m + i % n), y = g.y(m + i / n);
+            float x = left + i % n * s, y = top + i / n * s;
             p.rect(x, y, s, s, 0, cells[i] == 1 ? p.accent() : p.surface());
             p.frame(x, y, s, s, 0, 1, p.line());
             if (cells[i] == 2) {
@@ -136,9 +155,10 @@ final class Nonogram extends Game {
                 p.line(x + s * .7f, y + s * .3f, x + s * .3f, y + s * .7f, s * .08f, p.muted());
             }
         }
-        for (int k = 0; k <= n; k += 5) {
-            p.line(g.x(m + k), g.y(m), g.x(m + k), g.y(m + n), 3, p.muted());
-            p.line(g.x(m), g.y(m + k), g.x(m + n), g.y(m + k), 3, p.muted());
+        for (int k = 0; k <= n; k++) {
+            if (k % 5 != 0 && k != n) continue;
+            p.line(left + k * s, top, left + k * s, top + n * s, 3, p.muted());
+            p.line(left, top + k * s, left + n * s, top + k * s, 3, p.muted());
         }
     }
 }
