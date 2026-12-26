@@ -11,15 +11,35 @@ final class Connect extends Game {
 
     void start() {
         n = new int[]{5, 6, 7}[level];
-        List<Integer> route = Fill.route(n, random);
-        int at = 0;
-        while (at < route.size()) {
-            int length = 3 + random.nextInt(n);
-            if (route.size() - at - length < 3) length = route.size() - at;
-            answer.add(new ArrayList<>(route.subList(at, at + length)));
+        List<List<Integer>> parts;
+        do parts = split(Fill.route(n, random, n * 4));
+        while (parts == null);
+        for (List<Integer> part : parts) {
+            answer.add(new ArrayList<>(part));
             paths.add(new ArrayList<>());
-            at += length;
         }
+    }
+
+    private boolean beside(int a, int b) { return Math.abs(a / n - b / n) + Math.abs(a % n - b % n) == 1; }
+
+    private List<List<Integer>> split(List<Integer> route) {
+        List<List<Integer>> parts = new ArrayList<>();
+        List<Integer> part = new ArrayList<>();
+        int limit = 3 + random.nextInt(n);
+        for (int cell : route) {
+            boolean touches = false;
+            for (int i = 0; i < part.size() - 1; i++) touches |= beside(part.get(i), cell);
+            if (touches || part.size() >= limit && part.size() >= 3) {
+                if (part.size() < 3) return null;
+                parts.add(part);
+                part = new ArrayList<>();
+                limit = 3 + random.nextInt(n);
+            }
+            part.add(cell);
+        }
+        if (part.size() < 3) return null;
+        parts.add(part);
+        return parts.size() <= PALETTE.length ? parts : null;
     }
 
     private int endpoint(int cell) {
