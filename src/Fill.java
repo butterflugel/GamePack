@@ -9,23 +9,30 @@ final class Fill extends Game {
 
     void start() {
         n = new int[]{5, 6, 7}[level];
-        ArrayList<Integer> route = new ArrayList<>();
-        for (int r = 0; r < n; r++) for (int c = 0; c < n; c++) route.add(r * n + (r % 2 == 0 ? c : n - 1 - c));
-        for (int i = 0; i < n * n * 40; i++) {
-            if (random.nextBoolean()) Collections.reverse(route);
-            int end = route.get(route.size() - 1);
-            List<Integer> near = new ArrayList<>();
-            for (int k = 0; k < n * n; k++) if (near(end, k) && k != route.get(route.size() - 2)) near.add(k);
-            if (near.isEmpty()) continue;
-            int at = route.indexOf(near.get(random.nextInt(near.size())));
-            Collections.reverse(route.subList(at + 1, route.size()));
-        }
+        ArrayList<Integer> route = new ArrayList<>(route(n, random));
         int cut = 1 + level + random.nextInt(2), head = random.nextInt(cut + 1);
         answer = new ArrayList<>(route.subList(head, route.size() - (cut - head)));
         wall = new boolean[n * n];
         Arrays.fill(wall, true);
         for (int i : answer) wall[i] = false;
         path.add(answer.get(0));
+    }
+
+    static ArrayList<Integer> route(int n, Random random) {
+        ArrayList<Integer> route = new ArrayList<>();
+        for (int r = 0; r < n; r++) for (int c = 0; c < n; c++) route.add(r * n + (r % 2 == 0 ? c : n - 1 - c));
+        for (int i = 0; i < n * n * 40; i++) {
+            if (random.nextBoolean()) Collections.reverse(route);
+            int end = route.get(route.size() - 1);
+            List<Integer> near = new ArrayList<>();
+            for (int k = 0; k < n * n; k++) {
+                if (Math.abs(end / n - k / n) + Math.abs(end % n - k % n) == 1 && k != route.get(route.size() - 2)) near.add(k);
+            }
+            if (near.isEmpty()) continue;
+            int at = route.indexOf(near.get(random.nextInt(near.size())));
+            Collections.reverse(route.subList(at + 1, route.size()));
+        }
+        return route;
     }
 
     private boolean near(int a, int b) { return Math.abs(a / n - b / n) + Math.abs(a % n - b % n) == 1; }
