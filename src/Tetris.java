@@ -5,6 +5,7 @@ final class Tetris extends Game {
     final int[] board = new int[200];
     int[] piece;
     int kind, next, px, py, points, lines;
+    private transient int[] before;
 
     void start() {
         next = random.nextInt(7);
@@ -58,6 +59,7 @@ final class Tetris extends Game {
             }
             board[r * 10 + px + v % 4] = kind + 1;
         }
+        int[] filled = board.clone();
         int cleared = 0;
         for (int r = 19; r >= 0; r--) {
             boolean full = true;
@@ -69,6 +71,10 @@ final class Tetris extends Game {
             r++;
         }
         lines += cleared;
+        if (cleared > 0) {
+            before = filled;
+            animate(280);
+        }
         points += new int[]{0, 100, 300, 500, 800}[cleared];
         if (lines >= 10) win();
         else spawn();
@@ -116,16 +122,25 @@ final class Tetris extends Game {
     String help() { return "Move and rotate the falling pieces to complete full rows. Tap the board to rotate, swipe sideways to move and swipe down to drop."; }
 
     void draw(Pen p, float w, float h) {
-        Grid g = new Grid(w * .78f, h, 10, 20);
+        Grid g = new Grid(w, h, 10, 20);
         float s = g.cell;
         p.rect(g.x(0), g.y(0), s * 10, s * 20, 0, p.surface());
-        for (int i = 0; i < 200; i++) if (board[i] != 0) block(p, g.x(i % 10), g.y(i / 10), s, board[i] - 1);
-        if (!over) {
+        boolean clearing = t < 1 && before != null;
+        int[] shownBoard = clearing ? before : board;
+        for (int r = 0; r < 20; r++) {
+            boolean full = clearing;
+            for (int c = 0; c < 10; c++) full &= shownBoard[r * 10 + c] != 0;
+            for (int c = 0; c < 10; c++) {
+                int v = shownBoard[r * 10 + c];
+                if (v == 0) continue;
+                float side = full ? s * (1 - ease()) : s;
+                if (side > 2) block(p, g.x(c) + (s - side) / 2, g.y(r) + (s - side) / 2, side, v - 1);
+                if (full && t < .35f) p.rect(g.x(c), g.y(r), s, s, 0, 0x99FFFFFF);
+            }
+        }
+        if (!over && !clearing) {
             for (int v : piece) if (py + v / 4 >= 0) block(p, g.x(px + v % 4), g.y(py + v / 4), s, kind);
         }
-        float side = g.x(10) + s * .5f;
-        p.write("Next", side + s * 1.4f, g.y(1), s * .7f, p.muted());
-        for (int v : SHAPES[next]) block(p, side + v % 4 * s * .7f, g.y(2) + v / 4 * s * .7f, s * .7f, next);
     }
 
     private void block(Pen p, float x, float y, float s, int color) {
