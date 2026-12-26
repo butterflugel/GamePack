@@ -12,7 +12,7 @@ final class Nonogram extends Game {
     void reset() { paint = -1; }
 
     void start() {
-        n = new int[]{5, 10, 12}[level];
+        n = Math.min(10, new int[]{5, 7, 10}[level] + (stage - 1) / 2);
         boolean[] picture = new boolean[n * n];
         do {
             for (int i = 0; i < n * n; i++) picture[i] = random.nextInt(100) < 58;
