@@ -1,0 +1,74 @@
+name: Generate Keystore
+
+on:
+  workflow_dispatch:
+    inputs:
+      alias:
+        description: "Key alias"
+        required: true
+        default: "mykey"
+      validity_days:
+        description: "Validity in days"
+        required: true
+        default: "10000"
+      dname:
+        description: "Distinguished name"
+        required: true
+        default: "CN=Me"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate keystore
+        env:
+          ALIAS: ${{ inputs.alias }}
+          VALIDITY: ${{ inputs.validity_days }}
+          DNAME: ${{ inputs.dname }}
+          STORE_PASS: android
+          KEY_PASS: android
+        run: |
+          set -e
+          keytool -genkeypair -v \
+            -keystore release.jks \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias "$ALIAS" \
+            -keyalg RSA -keysize 2048 \
+            -validity "$VALIDITY" \
+            -dname "$DNAME"
+
+          echo "=== Keystore info ==="
+          keytool -list -v -keystore release.jks -storepass "$STORE_PASS"
+
+          echo "=== SHA-256 fingerprint ==="
+          keytool -list -keystore release.jks -storepass "$STORE_PASS" \
+            -alias "$ALIAS" -v | grep -i "SHA256:" || true
+
+          base64 -w0 release.jks > release.jks.b64
+          echo "=== BASE64 START ==="
+          cat release.jks.b64
+          echo ""
+          echo "=== BASE64 END ==="
+
+          echo "=== Summary ==="
+          echo "KEYSTORE_PASSWORD=$STORE_PASS"
+          echo "KEY_PASSWORD=$KEY_PASS"
+          echo "KEY_ALIAS=$ALIAS"
+
+      - name: Upload keystore artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-keystore
+          path: |
+            release.jks
+            release.jks.b64
+          retention-days: 1
