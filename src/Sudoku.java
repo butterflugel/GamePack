@@ -73,6 +73,13 @@ final class Sudoku extends Game {
         return found;
     }
 
+    boolean enabled(int a) {
+        if (a > 8) return true;
+        int placed = 0;
+        for (int i = 0; i < 81; i++) if (cells[i] == a + 1 && solution[i] == a + 1) placed++;
+        return placed < 9;
+    }
+
     String status() { return won ? "Solved!" : noting ? "Notes on" : "Pick a cell, then a number"; }
 
     String help() { return "Fill every row, column and 3×3 box with the digits 1 to 9 without repeats. Wrong digits show in red. Notes lets you pencil in candidates."; }
@@ -86,7 +93,7 @@ final class Sudoku extends Game {
             noting = !noting;
             return;
         }
-        if (over || selected < 0 || given[selected]) return;
+        if (over || selected < 0 || given[selected] || !enabled(a)) return;
         if (a == 9) {
             cells[selected] = 0;
             notes[selected] = 0;
@@ -108,10 +115,18 @@ final class Sudoku extends Game {
         float s = g.cell;
         for (int i = 0; i < 81; i++) {
             float x = g.x(i % 9), y = g.y(i / 9);
-            p.rect(x, y, s, s, 0, i == selected ? p.line() : p.surface());
+            p.rect(x, y, s, s, 0, p.surface());
+            if (selected >= 0) {
+                boolean peer = i / 9 == selected / 9 || i % 9 == selected % 9
+                        || i / 27 == selected / 27 && i % 9 / 3 == selected % 9 / 3;
+                boolean same = cells[selected] != 0 && cells[i] == cells[selected];
+                if (i == selected) p.rect(x, y, s, s, 0, (p.accent() & 0x00FFFFFF) | 0x80000000);
+                else if (same) p.rect(x, y, s, s, 0, (p.accent() & 0x00FFFFFF) | 0x50000000);
+                else if (peer) p.rect(x, y, s, s, 0, (p.accent() & 0x00FFFFFF) | 0x20000000);
+            }
             p.frame(x, y, s, s, 0, 1, p.line());
             if (cells[i] != 0) {
-                int color = given[i] ? p.text() : cells[i] == solution[i] ? p.accent() : p.danger();
+                int color = given[i] || cells[i] == solution[i] ? p.text() : p.danger();
                 p.write("" + cells[i], x + s / 2, y + s / 2, s * .6f, color);
             } else {
                 for (int n = 0; n < 9; n++) {
