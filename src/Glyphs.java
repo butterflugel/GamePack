@@ -19,9 +19,29 @@ final class Glyphs {
                 p.rect(s * 2.9f, s * 1.1f, s * 5.6f, s * 7.2f, s, 0xFFFFF9EA);
                 p.write("中", s * 5.7f, s * 4.7f, s * 4, 0xFFC0262C);
                 break;
-            case "freecell":
-            case "solitaire":
-                Cards.draw(p, id.equals("freecell") ? 13 : 0, s * 2.4f, s * 1.3f, s * 5.2f, s * 7.4f, false);
+            case "freecell": Cards.draw(p, 13, s * 2.4f, s * 1.3f, s * 5.2f, s * 7.4f, false); break;
+            case "sokoban":
+                p.rect(s * 4.4f, s * 3, s * 4.2f, s * 4.2f, s * .6f, 0xFFB7791F);
+                p.frame(s * 5.2f, s * 3.8f, s * 2.6f, s * 2.6f, s * .3f, s * .35f, 0x66000000);
+                p.circle(s * 2.6f, s * 5.1f, s * 1.3f, p.accent());
+                break;
+            case "hanoi":
+                p.line(s * 5, s * 1.8f, s * 5, s * 8, s * .5f, p.muted());
+                for (int i = 0; i < 3; i++) p.rect(s * (3.4f - i), s * (3.4f + i * 1.7f), s * (3.2f + i * 2), s * 1.4f, s * .7f, c[i]);
+                break;
+            case "slide":
+                for (int i = 0; i < 3; i++) {
+                    float x = s * (1.6f + i % 2 * 3.5f), y = s * (1.6f + i / 2 * 3.5f);
+                    p.rect(x, y, s * 3.3f, s * 3.3f, s * .5f, p.surface());
+                    p.write("" + (i + 1), x + s * 1.65f, y + s * 1.65f, s * 2.2f, p.text());
+                }
+                break;
+            case "words":
+                p.line(s * 2.8f, s * 2.8f, s * 7.2f, s * 7.2f, s * 2.4f, (p.accent() & 0x00FFFFFF) | 0x80000000);
+                p.write("A", s * 2.8f, s * 2.8f, s * 3, p.text());
+                p.write("B", s * 7.2f, s * 2.8f, s * 3, p.text());
+                p.write("C", s * 5, s * 5, s * 3, p.text());
+                p.write("D", s * 7.2f, s * 7.2f, s * 3, p.text());
                 break;
             case "match":
                 for (int i = 0; i < 4; i++) Shapes.draw(p, i, s * (3.2f + i % 2 * 3.6f), s * (3.2f + i / 2 * 3.6f), s * 1.5f);
