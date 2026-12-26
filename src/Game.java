@@ -7,15 +7,20 @@ abstract class Game implements Serializable {
     static final int[] PALETTE = {0xFFE03131, 0xFF1C7ED6, 0xFF2F9E44, 0xFFF08C00, 0xFF9C36B5,
             0xFF0C8599, 0xFFE64980, 0xFF846358, 0xFF5C7CFA, 0xFF82C91E};
     static final String[] IDS = {"sudoku", "mines", "chess", "match", "mahjong", "freecell",
-            "water", "breakout", "nonogram", "tetris", "fill", "tap"};
+            "water", "breakout", "nonogram", "tetris", "fill", "pointers",
+            "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "solitaire", "twenty"};
     static final String[] NAMES = {"Sudoku", "Minesweeper", "Chess", "Match Three", "Mahjong", "FreeCell",
-            "Water Sort", "Breakout", "Nonogram", "Tetris", "Block Fill", "Tap Match"};
+            "Water Sort", "Breakout", "Nonogram", "Tetris", "Block Fill", "Pointers",
+            "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "Solitaire", "2048"};
 
     final Random random = new Random();
-    int level;
+    int level, stage = 1;
     boolean over, won;
+    transient float t = 1;
+    private transient int duration;
+    private transient long last;
 
-    static Game create(String id, int level) {
+    static Game create(String id, int level, int stage) {
         Game g;
         switch (id) {
             case "sudoku": g = new Sudoku(); break;
@@ -29,9 +34,19 @@ abstract class Game implements Serializable {
             case "nonogram": g = new Nonogram(); break;
             case "tetris": g = new Tetris(); break;
             case "fill": g = new Fill(); break;
-            default: g = new Tap();
+            case "pointers": g = new Pointers(); break;
+            case "blocks": g = new Blocks(); break;
+            case "memory": g = new Memory(); break;
+            case "pool": g = new Pool(); break;
+            case "hangman": g = new Hangman(); break;
+            case "snake": g = new Snake(); break;
+            case "numbers": g = new Numbers(); break;
+            case "connect": g = new Connect(); break;
+            case "solitaire": g = new Solitaire(); break;
+            default: g = new Twenty();
         }
         g.level = level;
+        g.stage = stage;
         g.start();
         return g;
     }
@@ -41,6 +56,7 @@ abstract class Game implements Serializable {
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
+        t = 1;
         reset();
     }
 
@@ -60,6 +76,27 @@ abstract class Game implements Serializable {
     void think() {}
     boolean undoable() { return true; }
     int score() { return -1; }
+
+    void animate(int ms) {
+        duration = ms;
+        t = 0;
+        last = 0;
+    }
+
+    boolean advance(long now) {
+        if (t >= 1) return false;
+        if (last != 0) t = Math.min(1, t + (now - last) / (float) duration);
+        last = now;
+        return true;
+    }
+
+    float ease() { return 1 - (1 - t) * (1 - t); }
+
+    void release() {}
+    void carry(Game previous) {}
+    boolean realtime() { return false; }
+    boolean enabled(int action) { return true; }
+    String[] icons() { return null; }
 
     void win() {
         won = true;
