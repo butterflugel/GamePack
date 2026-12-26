@@ -13,10 +13,10 @@ final class Pointers extends Game {
     void reset() { blocked = -1; }
 
     void start() {
-        cols = new int[]{7, 9, 11}[level];
-        rows = new int[]{9, 12, 15}[level];
+        cols = new int[]{9, 11, 13}[level];
+        rows = new int[]{12, 15, 18}[level];
         boolean[] used = new boolean[cols * rows];
-        for (int attempt = 0; attempt < cols * rows * 60; attempt++) {
+        for (int attempt = 0; attempt < cols * rows * 90; attempt++) {
             int head = random.nextInt(cols * rows), dir = random.nextInt(4);
             if (used[head]) continue;
             Set<Integer> ray = ray(head, dir);
@@ -25,10 +25,19 @@ final class Pointers extends Game {
             int neck = next(head, (dir + 2) % 4);
             if (!clear || neck < 0 || used[neck]) continue;
             ArrayList<Integer> body = new ArrayList<>(Arrays.asList(head, neck));
-            int want = 2 + random.nextInt(5);
+            int want = 4 + random.nextInt(7 + level * 4);
+            int heading = (dir + 2) % 4;
             while (body.size() < want) {
-                int cell = next(body.get(body.size() - 1), random.nextInt(4));
-                if (cell < 0 || used[cell] || ray.contains(cell) || body.contains(cell)) break;
+                int tip = body.get(body.size() - 1), cell = -1;
+                int first = random.nextInt(100) < 55 ? heading : random.nextInt(4);
+                for (int k = 0; k < 5 && cell < 0; k++) {
+                    int way = k == 0 ? first : k - 1;
+                    int option = next(tip, way);
+                    if (option < 0 || used[option] || ray.contains(option) || body.contains(option)) continue;
+                    cell = option;
+                    heading = way;
+                }
+                if (cell < 0) break;
                 body.add(cell);
             }
             for (int c : body) used[c] = true;
