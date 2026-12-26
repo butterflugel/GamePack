@@ -4,8 +4,12 @@ import java.util.*;
 
 final class Snake extends Game {
     private static final int COLS = 15, ROWS = 20;
-    ArrayList<Integer> body = new ArrayList<>();
-    int dir, wanted, food, eaten;
+    ArrayList<Integer> body = new ArrayList<>(), turns = new ArrayList<>();
+    int dir, food, eaten;
+    private transient boolean anchored;
+    private transient float anchorX, anchorY;
+
+    void reset() { anchored = false; }
 
     void start() {
         int head = 10 * COLS + 7;
@@ -26,11 +30,11 @@ final class Snake extends Game {
 
     boolean realtime() { return true; }
 
-    int tickMillis() { return Math.max(70, new int[]{220, 170, 130}[level] - (stage - 1) * 6); }
+    int tickMillis() { return Math.max(70, new int[]{210, 165, 125}[level] - (stage - 1) * 6); }
 
     void tick() {
         if (over) return;
-        dir = wanted;
+        if (!turns.isEmpty()) dir = turns.remove(0);
         int x = body.get(0) % COLS + Pointers.DIRS[dir][0], y = body.get(0) / COLS + Pointers.DIRS[dir][1];
         int head = y * COLS + x;
         boolean eats = head == food;
@@ -46,20 +50,32 @@ final class Snake extends Game {
     }
 
     private void steer(int next) {
-        if ((next + 2) % 4 != dir) wanted = next;
+        int last = turns.isEmpty() ? dir : turns.get(turns.size() - 1);
+        if (turns.size() < 2 && next % 2 != last % 2) turns.add(next);
     }
 
-    void swipe(float x1, float y1, float x2, float y2, float w, float h) {
-        float dx = x2 - x1, dy = y2 - y1;
+    void move(float x, float y, float w, float h) {
+        if (!anchored) {
+            anchored = true;
+            anchorX = x;
+            anchorY = y;
+            return;
+        }
+        float dx = x - anchorX, dy = y - anchorY;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < w * .025f) return;
         if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? 0 : 2);
         else steer(dy > 0 ? 1 : 3);
+        anchorX = x;
+        anchorY = y;
     }
+
+    void release() { anchored = false; }
 
     int score() { return eaten; }
 
     String status() { return (over && !won ? "Game over · " : "") + "Food " + eaten + " / " + goal(); }
 
-    String help() { return "Swipe to turn. Eat the food to grow and avoid the walls and yourself. Collect the target amount to finish the level."; }
+    String help() { return "Swipe to turn; keep your finger down and swipe again for quick turns. Eat the food and avoid the walls and yourself."; }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, COLS, ROWS);
