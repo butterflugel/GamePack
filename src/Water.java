@@ -86,7 +86,7 @@ final class Water extends Game {
                 source = selected;
                 target = i;
                 moved = height(tubes[i]) - before;
-                animate(320);
+                animate(450);
                 selected = -1;
                 if (solved(tubes)) win();
             } else selected = selected == i || height(tubes[i]) == 0 ? -1 : i;
@@ -98,25 +98,51 @@ final class Water extends Game {
 
     String help() { return "Tap a tube, then another to pour. You can pour onto the same color or into an empty tube. If you get stuck, Undo or start a new game."; }
 
+    private void liquid(Pen p, float[] b, float y, float unit, int[] tube, float level) {
+        float left = b[0] + 4, width = b[2] - 8, floor = y + b[3] - 3, round = b[2] * .24f;
+        for (int k = 0; k < level - .001f; k++) {
+            float tall = Math.min(1, level - k) * unit, top = floor - k * unit - tall;
+            int color = PALETTE[tube[k]];
+            boolean low = k == 0, high = k + 1 >= level - .001f;
+            if (!low && !high) p.rect(left, top, width, tall + .5f, 0, color);
+            else {
+                float r = Math.min(round, tall / 2);
+                p.rect(left, top, width, tall, r, color);
+                if (!low) p.rect(left, top + tall / 2, width, tall / 2 + .5f, 0, color);
+                if (!high) p.rect(left, top, width, tall / 2, 0, color);
+            }
+        }
+    }
+
     void draw(Pen p, float w, float h) {
+        boolean pouring = t < 1 && source >= 0;
         for (int i = 0; i < tubes.length; i++) {
             float[] b = box(i, w, h);
-            float y = b[1] - (i == selected ? b[2] * .4f : 0), unit = b[3] / 4.2f;
+            float y = b[1] - (i == selected ? b[2] * .4f : 0), unit = (b[3] - 6) / 4.2f;
             p.rect(b[0], y, b[2], b[3], b[2] * .3f, p.surface());
-            for (int k = 0; k < height(tubes[i]); k++) {
-                float left = b[0] + 4, top = y + b[3] - (k + 1) * unit - 3;
-                if (t < 1 && i == target && k >= height(tubes[i]) - moved) {
-                    float[] from = box(source, w, h);
-                    left += (from[0] + 4 - left) * (1 - ease());
-                    top += (from[1] + from[3] - (k + 1) * unit - 3 - top) * (1 - ease())
-                            - (float) Math.sin(Math.PI * ease()) * unit * 1.5f;
-                }
-                if (k == 0) {
-                    p.rect(left, top, b[2] - 8, unit, b[2] * .24f, PALETTE[tubes[i][k]]);
-                    p.rect(left, top, b[2] - 8, unit / 2, 0, PALETTE[tubes[i][k]]);
-                } else p.rect(left, top, b[2] - 8, unit + .5f, 0, PALETTE[tubes[i][k]]);
+            int[] tube = tubes[i];
+            float level = height(tube);
+            if (pouring && i == target) level -= moved * (1 - ease());
+            if (pouring && i == source) {
+                tube = tube.clone();
+                int stay = height(tube);
+                for (int k = stay; k < stay + moved; k++) tube[k] = tubes[target][height(tubes[target]) - 1];
+                level = stay + moved * (1 - ease());
             }
+            liquid(p, b, y, unit, tube, level);
             p.frame(b[0], y, b[2], b[3], b[2] * .3f, 3, i == selected ? p.accent() : p.muted());
+        }
+        if (!pouring) return;
+        float[] a = box(source, w, h), b = box(target, w, h);
+        float x1 = a[0] + a[2] / 2, y1 = a[1] - 8, x2 = b[0] + b[2] / 2, y2 = b[1] - 8;
+        float cx = (x1 + x2) / 2, cy = Math.min(y1, y2) - a[2] * .8f;
+        int color = PALETTE[tubes[target][height(tubes[target]) - 1]];
+        float head = Math.min(1, t * 2.5f), tail = Math.max(0, t * 2.5f - 1.5f);
+        for (int k = 0; k < 24; k++) {
+            float u = tail + (head - tail) * k / 24f, v = tail + (head - tail) * (k + 1) / 24f;
+            p.line((1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * cx + u * u * x2, (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * cy + u * u * y2,
+                    (1 - v) * (1 - v) * x1 + 2 * (1 - v) * v * cx + v * v * x2, (1 - v) * (1 - v) * y1 + 2 * (1 - v) * v * cy + v * v * y2,
+                    a[2] * .14f, color);
         }
     }
 }
