@@ -7,10 +7,14 @@ final class FreeCell extends Game {
     int[] cells = new int[5], home = new int[4];
     int slots;
     transient int fromPile = -1, fromCard = -1, fromCell = -1;
+    private transient HashMap<Integer, float[]> shown, from;
+    private transient boolean pressed, dragging;
+    private transient float startX, startY, dragX, dragY;
 
-    transient java.util.HashMap<Integer, float[]> shown, from;
-
-    void reset() { clear(); }
+    void reset() {
+        clear();
+        pressed = dragging = false;
+    }
 
     void start() {
         slots = 5 - level;
@@ -62,15 +66,20 @@ final class FreeCell extends Game {
         return count < 2 ? ch * .36f : Math.min(ch * .36f, (h - ch * 2.3f) / (count - 1));
     }
 
-    void tap(float x, float y, float w, float h) {
+    private int column(float x, float w, float h) {
         float[] s = size(w, h);
         int column = (int) Math.floor((x - s[2]) / s[0]);
-        if (over || column < 0 || column > 7) return;
-        from = shown == null ? null : new java.util.HashMap<>(shown);
-        animate(220);
-        if (y < s[1]) top(column);
-        else if (y > s[1] * 1.2f) pile(column, y, s[1], h);
-        if (!over) collect();
+        return column < 0 || column > 7 ? -1 : column;
+    }
+
+    private int cardAt(int column, float y, float ch, float h) {
+        ArrayList<Integer> pile = piles.get(column);
+        if (pile.isEmpty()) return -1;
+        float gap = step(pile.size(), ch, h), first = ch * 1.2f;
+        if (y < first || y > first + (pile.size() - 1) * gap + ch) return -1;
+        int index = Math.min(pile.size() - 1, (int) ((y - first) / gap));
+        for (int i = index; i < pile.size() - 1; i++) if (!stacks(pile.get(i + 1), pile.get(i))) return -1;
+        return index;
     }
 
     private int picked() {
@@ -86,53 +95,69 @@ final class FreeCell extends Game {
         clear();
     }
 
-    private void top(int column) {
+    private boolean toTop(int column) {
+        if (picked() < 0 || !single()) return false;
         if (column >= 4) {
-            if (single() && toHome(picked())) take();
-            else clear();
-        } else if (column < slots) {
-            if (single() && cells[column] < 0) {
-                cells[column] = picked();
-                take();
-            } else if (fromCell == column) {
-                if (toHome(cells[column])) cells[column] = -1;
-                clear();
-            } else {
-                clear();
-                if (cells[column] >= 0) fromCell = column;
-            }
+            if (!toHome(picked())) return false;
+        } else {
+            if (column >= slots || cells[column] >= 0) return false;
+            cells[column] = picked();
         }
+        take();
+        return true;
     }
 
-    private void pile(int column, float y, float ch, float h) {
-        ArrayList<Integer> to = piles.get(column);
+    private boolean toPile(int column) {
         int card = picked();
-        if (card >= 0 && (fromCell >= 0 || column != fromPile)) {
-            List<Integer> moving = fromCell >= 0 ? Collections.singletonList(card)
-                    : new ArrayList<>(piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()));
-            int cellsFree = 0, empty = 0;
-            for (int i = 0; i < slots; i++) if (cells[i] < 0) cellsFree++;
-            for (int i = 0; i < 8; i++) if (i != column && piles.get(i).isEmpty()) empty++;
-            boolean fits = to.isEmpty() || stacks(card, to.get(to.size() - 1));
-            if (fits && moving.size() <= (cellsFree + 1) << empty) {
-                if (fromCell >= 0) cells[fromCell] = -1;
-                else piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()).clear();
-                to.addAll(moving);
-                clear();
+        if (card < 0 || fromCell < 0 && column == fromPile) return false;
+        ArrayList<Integer> to = piles.get(column);
+        List<Integer> moving = fromCell >= 0 ? Collections.singletonList(card)
+                : new ArrayList<>(piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()));
+        int cellsFree = 0, empty = 0;
+        for (int i = 0; i < slots; i++) if (cells[i] < 0) cellsFree++;
+        for (int i = 0; i < 8; i++) if (i != column && piles.get(i).isEmpty()) empty++;
+        if (!to.isEmpty() && !stacks(card, to.get(to.size() - 1)) || moving.size() > (cellsFree + 1) << empty) return false;
+        if (fromCell >= 0) cells[fromCell] = -1;
+        else piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()).clear();
+        to.addAll(moving);
+        clear();
+        return true;
+    }
+
+    private void settle() {
+        from = shown == null ? null : new HashMap<>(shown);
+        animate(220);
+    }
+
+    void tap(float x, float y, float w, float h) {
+        float[] s = size(w, h);
+        int column = column(x, w, h);
+        if (over || column < 0) return;
+        settle();
+        if (y < s[1]) {
+            if (toTop(column)) {
+                collect();
                 return;
             }
-        }
-        if (column == fromPile && !to.isEmpty()) {
-            if (single()) auto(column);
+            boolean again = column < slots && fromCell == column;
             clear();
-            return;
-        }
-        clear();
-        if (to.isEmpty()) return;
-        int index = Math.min(to.size() - 1, Math.max(0, (int) ((y - ch * 1.2f) / step(to.size(), ch, h))));
-        for (int i = index; i < to.size() - 1; i++) if (!stacks(to.get(i + 1), to.get(i))) return;
-        fromPile = column;
-        fromCard = index;
+            if (again && toHome(cells[column])) cells[column] = -1;
+            else if (!again && column < slots && cells[column] >= 0) fromCell = column;
+        } else if (y >= s[1] * 1.2f) {
+            if (toPile(column)) {
+                collect();
+                return;
+            }
+            int index = cardAt(column, y, s[1], h);
+            boolean again = column == fromPile && index >= 0;
+            if (again && single()) auto(column);
+            clear();
+            if (!again && index >= 0) {
+                fromPile = column;
+                fromCard = index;
+            }
+        } else clear();
+        collect();
     }
 
     private void auto(int column) {
@@ -151,38 +176,101 @@ final class FreeCell extends Game {
         }
     }
 
+    void move(float x, float y, float w, float h) {
+        if (over) return;
+        if (!pressed) {
+            pressed = true;
+            float[] s = size(w, h);
+            int column = column(x, w, h);
+            if (column < 0) return;
+            clear();
+            if (y < s[1]) {
+                if (column < slots && cells[column] >= 0) fromCell = column;
+            } else {
+                int index = cardAt(column, y, s[1], h);
+                if (index >= 0) {
+                    fromPile = column;
+                    fromCard = index;
+                }
+            }
+            dragging = picked() >= 0;
+            startX = x;
+            startY = y;
+        }
+        dragX = x - startX;
+        dragY = y - startY;
+    }
+
+    void swipe(float x1, float y1, float x2, float y2, float w, float h) {
+        if (!dragging) return;
+        float[] s = size(w, h);
+        dragging = false;
+        if (Math.hypot(x2 - x1, y2 - y1) < s[0] * .35f) {
+            clear();
+            tap(x1, y1, w, h);
+            return;
+        }
+        settle();
+        int column = column(x2, w, h);
+        if (column >= 0 && (y2 < s[1] * 1.2f ? toTop(column) : toPile(column))) collect();
+        clear();
+    }
+
+    void release() { pressed = dragging = false; }
+
     String status() { return won ? "Solved!" : "Build each suit from Ace to King"; }
 
-    String help() { return "Stack cards downward in alternating colors. Free cells (top left) hold one card each. Tap a card, then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
+    String help() { return "Stack cards downward in alternating colors. Free cells (top left) hold one card each. Drag cards, or tap a card and then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
 
-    private void card(Pen p, int card, float x, float y, float cw, float ch, boolean chosen) {
-        if (shown == null) shown = new java.util.HashMap<>();
-        shown.put(card, new float[]{x, y});
+    private void card(Pen p, List<float[]> front, int card, float x, float y, boolean chosen, boolean held) {
         float[] was = from == null ? null : from.get(card);
-        if (t < 1 && was != null) {
+        boolean travelling = false;
+        if (held && dragging) {
+            x += dragX;
+            y += dragY;
+            travelling = true;
+        } else if (t < 1 && was != null && (Math.abs(was[0] - x) > 1 || Math.abs(was[1] - y) > 1)) {
             x = was[0] + (x - was[0]) * ease();
             y = was[1] + (y - was[1]) * ease();
+            travelling = true;
         }
-        Cards.draw(p, card, x, y, cw, ch, chosen);
+        shown.put(card, new float[]{x, y});
+        float[] item = {card, x, y, chosen ? 1 : 0};
+        if (travelling) front.add(item);
+        else Cards.draw(p, card, x, y, cardWidth, cardWidth * 1.45f, chosen);
     }
+
+    private transient float cardWidth;
 
     void draw(Pen p, float w, float h) {
         float[] s = size(w, h);
         float cw = s[0], ch = s[1];
+        cardWidth = cw;
+        if (shown == null) shown = new HashMap<>();
+        List<float[]> front = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             float x = s[2] + i * cw;
             if (i < slots || i >= 4) p.frame(x + 2, 0, cw - 4, ch, cw * .12f, 2, i < 4 ? p.line() : p.accent());
-            if (i < slots && cells[i] >= 0) card(p, cells[i], x, 0, cw, ch, fromCell == i);
             if (i >= 4) {
                 int suit = i - 4;
-                if (home[suit] > 0) card(p, suit * 13 + home[suit] - 1, x, 0, cw, ch, false);
-                else p.write(new String[]{"♠", "♥", "♦", "♣"}[suit] + "\uFE0E", x + cw / 2, ch / 2, cw * .5f, p.muted());
+                p.write(Cards.SUITS[suit] + "\uFE0E", x + cw / 2, ch / 2, cw * .5f, p.muted());
+            }
+            if (piles.get(i).isEmpty()) p.frame(x + 2, ch * 1.2f, cw - 4, ch, cw * .12f, 2, p.line());
+        }
+        for (int i = 0; i < 8; i++) {
+            float x = s[2] + i * cw;
+            if (i < slots && cells[i] >= 0) card(p, front, cells[i], x, 0, fromCell == i, fromCell == i);
+            if (i >= 4) {
+                int suit = i - 4;
+                if (home[suit] > 1) Cards.draw(p, suit * 13 + home[suit] - 2, x, 0, cw, ch, false);
+                if (home[suit] > 0) card(p, front, suit * 13 + home[suit] - 1, x, 0, false, false);
             }
             List<Integer> pile = piles.get(i);
-            if (pile.isEmpty()) p.frame(x + 2, ch * 1.2f, cw - 4, ch, cw * .12f, 2, p.line());
             for (int k = 0; k < pile.size(); k++) {
-                card(p, pile.get(k), x, ch * 1.2f + k * step(pile.size(), ch, h), cw, ch, fromPile == i && k >= fromCard);
+                boolean held = fromPile == i && k >= fromCard;
+                card(p, front, pile.get(k), x, ch * 1.2f + k * step(pile.size(), ch, h), held, held);
             }
         }
+        for (float[] c : front) Cards.draw(p, (int) c[0], c[1], c[2], cw, ch, c[3] == 1);
     }
 }
