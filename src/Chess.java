@@ -209,6 +209,7 @@ final class Chess extends Game {
     private void play(int[] m) {
         lastFrom = m[0];
         lastTo = m[1];
+        animate(260);
         make(m);
         String key = Arrays.toString(board) + side + castle + passant;
         seen.add(key);
@@ -261,6 +262,17 @@ final class Chess extends Game {
             if (i == lastFrom || i == lastTo) color = 0xFFCBB86A;
             if (i == selected) color = 0xFF1098AD;
             p.rect(x, y, s, s, 0, color);
+            if (targets.contains(i)) p.circle(x + s / 2, y + s / 2, s * .14f, 0x99108A5A);
+        }
+        for (int step = 0; step < 65; step++) {
+            int i = step < 64 ? step : lastTo;
+            if (i < 0 || step < 64 && i == lastTo && t < 1) continue;
+            if (step == 64 && t >= 1) continue;
+            float x = g.x(i % 8), y = g.y(i / 8);
+            if (step == 64) {
+                x = g.x(lastFrom % 8) + (x - g.x(lastFrom % 8)) * ease();
+                y = g.y(lastFrom / 8) + (y - g.y(lastFrom / 8)) * ease();
+            }
             if (board[i] != 0) {
                 String glyph = glyphs.substring(Math.abs(board[i]) - 1, Math.abs(board[i])) + "\uFE0E";
                 float d = s * .035f;
@@ -271,7 +283,6 @@ final class Chess extends Game {
                 p.write(glyph, x + s / 2, y + s / 2 + d, s * .76f, edge);
                 p.write(glyph, x + s / 2, y + s / 2, s * .76f, board[i] > 0 ? 0xFFFFFFFF : 0xFF111111);
             }
-            if (targets.contains(i)) p.circle(x + s / 2, y + s / 2, s * .14f, 0x99108A5A);
         }
     }
 }
