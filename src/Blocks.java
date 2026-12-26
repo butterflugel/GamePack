@@ -11,6 +11,7 @@ final class Blocks extends Game {
     int[] tray = {-1, -1, -1};
     int points;
     transient int chosen = -1, ghost = -1;
+    private transient int[] burst;
 
     void reset() { chosen = ghost = -1; }
 
@@ -58,7 +59,18 @@ final class Blocks extends Game {
             if (row) points += 10;
             if (col) points += 10;
         }
-        for (int i = 0; i < 64; i++) if (gone[i]) board[i] = 0;
+        int[] cleared = new int[64];
+        boolean any = false;
+        for (int i = 0; i < 64; i++) {
+            if (!gone[i]) continue;
+            cleared[i] = board[i];
+            board[i] = 0;
+            any = true;
+        }
+        if (any) {
+            burst = cleared;
+            animate(320);
+        }
         tray[slot] = -1;
         chosen = -1;
         if (tray[0] < 0 && tray[1] < 0 && tray[2] < 0) deal();
@@ -114,6 +126,13 @@ final class Blocks extends Game {
         float s = g.cell;
         for (int i = 0; i < 64; i++) {
             p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .18f, board[i] == 0 ? p.surface() : PALETTE[board[i] - 1]);
+        }
+        if (t < 1 && burst != null) {
+            for (int i = 0; i < 64; i++) {
+                if (burst[i] == 0) continue;
+                float side = (s - 2) * (1 - ease());
+                p.rect(g.x(i % 8) + (s - side) / 2, g.y(i / 8) + (s - side) / 2, side, side, side * .3f, PALETTE[burst[i] - 1]);
+            }
         }
         if (chosen >= 0 && ghost >= 0 && fits(tray[chosen], ghost)) {
             piece(p, tray[chosen], g.x(ghost % 8), g.y(ghost / 8), s, (PALETTE[tray[chosen] % PALETTE.length] & 0x00FFFFFF) | 0x80000000);
