@@ -19,6 +19,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AtomicFile;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -48,21 +49,36 @@ public class MainActivity extends Activity {
     private TextView status;
     private LinearLayout actions;
     private Board board;
+    private TextView busy;
+    private int ticket;
+    private boolean loading;
+    private long lastFrame, pending;
+    private String drawn = "";
     private TextView hintKey;
     private ToneGenerator sound;
     private int homeScroll;
     private ScrollView homeList;
 
-    private final Runnable clock = new Runnable() {
-        public void run() {
+    private final Choreographer.FrameCallback clock = new Choreographer.FrameCallback() {
+        public void doFrame(long now) {
             if (game == null || game.tickMillis() == 0) return;
-            if (resumed && !paused && pane == null && !game.over) {
-                game.tick();
-                record();
-                refresh();
-                beep();
-            }
-            handler.postDelayed(this, game.tickMillis());
+            long step = game.tickMillis() <= 16 ? 16_666_667L : game.tickMillis() * 1_000_000L;
+            if (resumed && !paused && !loading && pane == null && !game.over) {
+                pending = lastFrame == 0 ? step : Math.min(pending + now - lastFrame, step * 4);
+                boolean ticked = false;
+                while (pending >= step - 2_000_000L && !game.over) {
+                    game.tick();
+                    pending -= step;
+                    ticked = true;
+                }
+                if (ticked) {
+                    record();
+                    refresh();
+                    beep();
+                }
+                lastFrame = now;
+            } else lastFrame = 0;
+            Choreographer.getInstance().postFrameCallback(this);
         }
     };
 
@@ -125,13 +141,17 @@ public class MainActivity extends Activity {
 
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        Choreographer.getInstance().removeFrameCallback(clock);
         worker.shutdown();
         if (sound != null) sound.release();
         super.onDestroy();
     }
 
     public void onBackPressed() {
-        if (pane != null) closePane();
+        if (loading) {
+            cancel();
+            if (game != null && game.over) showHome();
+        } else if (pane != null) closePane();
         else if (game != null) showHome();
         else super.onBackPressed();
     }
@@ -182,8 +202,9 @@ public class MainActivity extends Activity {
 
     private void showHome() {
         closePane();
+        cancel();
         save();
-        handler.removeCallbacks(clock);
+        Choreographer.getInstance().removeFrameCallback(clock);
         game = null;
         index = -1;
         LinearLayout home = column();
@@ -248,24 +269,53 @@ public class MainActivity extends Activity {
         return progress + " · " + new String[]{"Easy", "Med", "Hard"}[level];
     }
 
-    private Game build(String id) {
-        int level = prefs.getInt("level_" + id, 0);
-        return Game.create(id, level, prefs.getInt("stage_" + id + level, 1));
+    private void make(String id, java.util.function.Consumer<Game> ready) {
+        final int level = prefs.getInt("level_" + id, 0), stage = prefs.getInt("stage_" + id + level, 1), wanted = ++ticket;
+        loading = true;
+        handler.postDelayed(() -> {
+            if (wanted != ticket || !loading) return;
+            busy = plain("Preparing…", 16, text);
+            busy.setGravity(Gravity.CENTER);
+            busy.setBackgroundColor(bg);
+            busy.setClickable(true);
+            screens.addView(busy);
+        }, 200);
+        worker.execute(() -> {
+            Game made = Game.create(id, level, stage);
+            handler.post(() -> {
+                if (wanted != ticket || isDestroyed()) return;
+                cancel();
+                ready.accept(made);
+            });
+        });
+    }
+
+    private void cancel() {
+        ticket++;
+        loading = false;
+        if (busy != null) screens.removeView(busy);
+        busy = null;
     }
 
     private File file() { return new File(getFilesDir(), "save_" + Game.IDS[index]); }
 
     private void open(int at) {
         closePane();
+        cancel();
         if (homeList != null) homeScroll = homeList.getScrollY();
-        homeList = null;
-        index = at;
         Game loaded = null;
         try {
-            loaded = Game.unpack(new AtomicFile(file()).readFully());
+            loaded = Game.unpack(new AtomicFile(new File(getFilesDir(), "save_" + Game.IDS[at])).readFully());
         } catch (Exception ignored) {}
+        if (loaded != null && !loaded.over) enter(at, loaded);
+        else make(Game.IDS[at], made -> enter(at, made));
+    }
+
+    private void enter(int at, Game ready) {
+        homeList = null;
+        index = at;
         past.clear();
-        game = loaded != null && !loaded.over ? loaded : build(Game.IDS[at]);
+        game = ready;
         counted = false;
         paused = game.waiting();
         buildGame();
@@ -273,18 +323,22 @@ public class MainActivity extends Activity {
     }
 
     private void fresh() {
-        past.clear();
-        game = build(Game.IDS[index]);
-        counted = false;
-        paused = game.waiting();
-        buildActions();
-        start();
-        save();
+        make(Game.IDS[index], made -> {
+            past.clear();
+            game = made;
+            counted = false;
+            paused = game.waiting();
+            buildActions();
+            start();
+            save();
+        });
     }
 
     private void start() {
-        handler.removeCallbacks(clock);
-        if (game.tickMillis() > 0) handler.postDelayed(clock, game.tickMillis());
+        Choreographer.getInstance().removeFrameCallback(clock);
+        lastFrame = pending = 0;
+        drawn = "";
+        if (game.tickMillis() > 0) Choreographer.getInstance().postFrameCallback(clock);
         refresh();
         ponder();
     }
@@ -338,6 +392,7 @@ public class MainActivity extends Activity {
 
     private void buildActions() {
         actions.removeAllViews();
+        drawn = "";
         String[] names = game.actions(), icons = game.icons();
         int per = names.length > 20 ? 7 : names.length > 6 ? 6 : names.length;
         LinearLayout row = null;
@@ -374,15 +429,22 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (game == null || status == null) return;
-        status.setText(paused && !game.over ? "Touch to play"
+        final String line1 = paused && !game.over ? "Touch to play"
                 : (game.endless() ? "" : "Level " + game.stage + " · ") + game.status()
                 + (game.endless() ? " · Best " + Math.max(game.score(), prefs.getInt("best_" + Game.IDS[index] + game.level, 0)) : "")
-                + (game.over ? game.won ? " · Next level…" : " · Restarting…" : ""));
+                + (game.over ? game.won ? " · Next level…" : " · Restarting…" : "");
+        if (!line1.contentEquals(status.getText())) status.setText(line1);
         if (hintKey != null) {
-            hintKey.setText("Hint " + game.hints);
+            String label = "Hint " + game.hints;
+            if (!label.contentEquals(hintKey.getText())) hintKey.setText(label);
             hintKey.setAlpha(game.hints > 0 ? 1f : .35f);
         }
         String[] names = game.actions();
+        StringBuilder state = new StringBuilder().append(game.selectedAction());
+        for (int i = 0; i < names.length; i++) state.append(names[i]).append(game.enabled(i));
+        board.invalidate();
+        if (state.toString().equals(drawn)) return;
+        drawn = state.toString();
         int at = 0;
         for (int r = 0; r < actions.getChildCount(); r++) {
             LinearLayout row = (LinearLayout) actions.getChildAt(r);
@@ -402,7 +464,6 @@ public class MainActivity extends Activity {
                 key.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), fill, null));
             }
         }
-        board.invalidate();
     }
 
     private void after(byte[] before) {
@@ -430,15 +491,17 @@ public class MainActivity extends Activity {
     }
 
     private void advance() {
-        Game finished = game;
-        past.clear();
-        game = build(Game.IDS[index]);
-        if (finished.won) game.carry(finished);
-        counted = false;
-        paused = game.waiting();
-        buildActions();
-        start();
-        save();
+        final Game finished = game;
+        make(Game.IDS[index], made -> {
+            past.clear();
+            game = made;
+            if (finished.won) game.carry(finished);
+            counted = false;
+            paused = game.waiting();
+            buildActions();
+            start();
+            save();
+        });
     }
 
     private void undo() {
@@ -632,7 +695,7 @@ public class MainActivity extends Activity {
         }
 
         public boolean onTouchEvent(MotionEvent e) {
-            if (game == null) return false;
+            if (game == null || loading) return false;
             float x = e.getX(), y = e.getY(), w = getWidth(), h = getHeight();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -650,6 +713,7 @@ public class MainActivity extends Activity {
                     downY = y;
                     dragged = held = false;
                     before = game.pack();
+                    game.press(x, y, w, h);
                     if (game.instant()) {
                         held = true;
                         game.tap(x, y, w, h);
