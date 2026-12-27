@@ -159,6 +159,19 @@ final class Hashi extends Game {
 
     String help() { return "Link islands with bridges so each has as many as its number, at most two between a pair. Bridges cannot cross and every island must be connected. Tap between islands, or drag from one toward another."; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int e = 0; e < edges.size(); e++) {
+            if (have[e] == answer[e]) continue;
+            for (int f = 0; f < edges.size(); f++) if (answer[e] > 0 && have[f] > 0 && crosses(e, f)) have[f] = 0;
+            have[e] = (answer[e] + 2) % 3;
+            toggle(e);
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
         float s = g.cell;
