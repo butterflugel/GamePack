@@ -3,9 +3,11 @@ package com.butterflugel.gamepack;
 final class Pool extends Game {
     final float[] x = new float[16], y = new float[16], vx = new float[16], vy = new float[16];
     final boolean[] sunk = new boolean[16];
+    private final float[][] spot = new float[16][], axis = new float[16][];
     boolean rolling, computer, foul, again;
-    int wait;
-    String note = "Your shot: solids 1–7";
+    private int wait;
+    private float planX, planY;
+    private String note = "Your shot: solids 1–7";
     private transient float aimX, aimY, pullX, pullY;
     private transient boolean aiming;
 
@@ -22,6 +24,10 @@ final class Pool extends Game {
                 y[rack[at]] = 62 - row * 5.5f;
             }
         }
+        for (int i = 0; i < 16; i++) {
+            spot[i] = new float[]{0, 0, 1};
+            axis[i] = new float[]{0, 1, 0};
+        }
     }
 
     boolean undoable() { return false; }
@@ -29,7 +35,7 @@ final class Pool extends Game {
     int tickMillis() { return 16; }
 
     private float[] table(float w, float h) {
-        float unit = Math.min(w / 108, h / 208);
+        float unit = Math.min(w / 112, h / 212);
         return new float[]{unit, (w - unit * 100) / 2, (h - unit * 200) / 2};
     }
 
@@ -78,15 +84,26 @@ final class Pool extends Game {
         if (ball == 0) foul = true;
         else if (ball == 8) {
             over = true;
-            won = computer == (remaining(computer) > 0 || foul);
+            boolean bad = remaining(computer) > 0 || foul;
+            won = computer == bad;
             note = won ? "You win!" : "The computer wins";
         } else if (owns(ball, computer)) again = true;
+    }
+
+    private void roll(float[] v, float ax, float ay, float angle) {
+        float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle), dot = v[0] * ax + v[1] * ay;
+        float cx = ay * v[2], cy = -ax * v[2], cz = ax * v[1] - ay * v[0];
+        v[0] = v[0] * cos + cx * sin + ax * dot * (1 - cos);
+        v[1] = v[1] * cos + cy * sin + ay * dot * (1 - cos);
+        v[2] = v[2] * cos + cz * sin;
     }
 
     void tick() {
         if (over) return;
         if (!rolling) {
-            if (computer && ++wait > 50) plan();
+            if (!computer) return;
+            if (wait == 0) plan();
+            if (++wait > 90) shoot(planX, planY);
             return;
         }
         for (int step = 0; step < 4 && !over; step++) {
@@ -94,6 +111,12 @@ final class Pool extends Game {
                 if (sunk[i]) continue;
                 x[i] += vx[i] / 4;
                 y[i] += vy[i] / 4;
+                float speed = (float) Math.hypot(vx[i], vy[i]);
+                if (speed > 0) {
+                    float ax = -vy[i] / speed, ay = vx[i] / speed;
+                    roll(spot[i], ax, ay, speed / 4 / 3);
+                    roll(axis[i], ax, ay, speed / 4 / 3);
+                }
                 for (int hole = 0; hole < 6 && !sunk[i]; hole++) {
                     if (Math.hypot(x[i] - hole % 2 * 100, y[i] - hole / 2 * 100) < 6.5) pot(i);
                 }
@@ -155,7 +178,7 @@ final class Pool extends Game {
             }
         }
         if (foul || !again) computer = !computer;
-        note = computer ? "Computer's turn: stripes" : "Your shot: " + (remaining(false) == 0 ? "sink the 8" : "solids 1–7");
+        note = computer ? "Computer is aiming" : "Your shot: " + (remaining(false) == 0 ? "sink the 8" : "solids 1–7");
     }
 
     private void plan() {
@@ -186,9 +209,10 @@ final class Pool extends Game {
             }
         }
         float length = Math.max(.1f, (float) Math.hypot(bestX, bestY));
-        double angle = Math.atan2(bestY, bestX) + random.nextGaussian() * new float[]{.06f, .03f, .012f}[level];
-        float speed = Math.min(3.4f, 1.4f + length * .02f);
-        shoot((float) Math.cos(angle) * speed, (float) Math.sin(angle) * speed);
+        double angle = Math.atan2(bestY, bestX) + random.nextGaussian() * new float[]{.07f, .03f, .008f}[level];
+        float speed = Math.min(3.4f, 1.5f + length * .02f);
+        planX = (float) Math.cos(angle) * speed;
+        planY = (float) Math.sin(angle) * speed;
     }
 
     private boolean blocked(float ax, float ay, float bx, float by, int target) {
@@ -205,29 +229,71 @@ final class Pool extends Game {
 
     String help() { return "Eight-ball against the computer. You play solids, it plays stripes. Drag away from where the white ball should go, then let go. Potting your ball earns another shot. Sink the 8 only after your group is gone."; }
 
+    private void stick(Pen p, float bx, float by, float dx, float dy, float pull, float u) {
+        float tip = u * (4.5f) + pull;
+        p.line(bx - dx * tip, by - dy * tip, bx - dx * (tip + u * 62), by - dy * (tip + u * 62), u * 1.9f, 0xFF7A4A21);
+        p.line(bx - dx * tip, by - dy * tip, bx - dx * (tip + u * 40), by - dy * (tip + u * 40), u * 1.3f, 0xFFE0B070);
+        p.line(bx - dx * tip, by - dy * tip, bx - dx * (tip + u * 1.5f), by - dy * (tip + u * 1.5f), u * 1.3f, 0xFF4DABF7);
+    }
+
+    private void ball(Pen p, int i, float bx, float by, float r) {
+        int color = i == 0 ? 0xFFF8F9FA : i == 8 ? 0xFF15161A : PALETTE[(i - 1) % 8];
+        p.circle(bx + r * .25f, by + r * .3f, r, 0x55000000);
+        p.circle(bx, by, r, i > 8 ? 0xFFF8F9FA : color);
+        if (i > 8) {
+            float[] a = axis[i];
+            float ux = -a[1], uy = a[0], uz = 0, len = (float) Math.hypot(ux, uy);
+            if (len < .01f) {
+                ux = 1;
+                uy = 0;
+                len = 1;
+            }
+            ux /= len;
+            uy /= len;
+            float vx2 = a[1] * uz - a[2] * uy, vy2 = a[2] * ux - a[0] * uz, vz = a[0] * uy - a[1] * ux;
+            for (int k = 0; k < 28; k++) {
+                float c = (float) Math.cos(k * Math.PI / 14), s = (float) Math.sin(k * Math.PI / 14);
+                if (uz * c + vz * s < -.15f) continue;
+                p.circle(bx + (ux * c + vx2 * s) * r * .66f, by + (uy * c + vy2 * s) * r * .66f, r * .34f, color);
+            }
+        }
+        float[] n = spot[i];
+        if (i > 0 && n[2] > .2f) {
+            float size = r * .5f * (.5f + n[2] / 2);
+            p.circle(bx + n[0] * r * .5f, by + n[1] * r * .5f, size, 0xFFFFFFFF);
+            p.write("" + i, bx + n[0] * r * .5f, by + n[1] * r * .5f, size * 1.35f, 0xFF111111);
+        } else if (i == 0 && n[2] > 0) p.circle(bx + n[0] * r * .7f, by + n[1] * r * .7f, r * .13f, 0xFFE03131);
+        p.circle(bx - r * .35f, by - r * .4f, r * .2f, 0x88FFFFFF);
+    }
+
     void draw(Pen p, float w, float h) {
         float[] f = table(w, h);
         float u = f[0], left = f[1], top = f[2];
-        p.rect(left - u * 4, top - u * 4, u * 108, u * 208, u * 6, 0xFF6B4226);
-        p.rect(left, top, u * 100, u * 200, u * 2, 0xFF1F6F50);
-        for (int hole = 0; hole < 6; hole++) p.circle(left + u * (hole % 2 * 100), top + u * (hole / 2 * 100), u * 5.5f, 0xFF101010);
-        for (int i = 15; i >= 0; i--) {
-            if (sunk[i]) continue;
-            float bx = left + u * x[i], by = top + u * y[i];
-            int color = i == 0 ? 0xFFFFFFFF : i == 8 ? 0xFF111111 : PALETTE[(i - 1) % 8];
-            p.circle(bx, by, u * 3, i > 8 ? 0xFFFFFFFF : color);
-            if (i > 8) p.rect(bx - u * 2.6f, by - u * 1.4f, u * 5.2f, u * 2.8f, u, color);
-            if (i > 0) {
-                p.circle(bx, by, u * 1.5f, 0xFFFFFFFF);
-                p.write("" + i, bx, by, u * 2, 0xFF111111);
-            }
+        p.rect(left - u * 6, top - u * 6, u * 112, u * 212, u * 8, 0xFF5A3620);
+        p.rect(left - u * 2.5f, top - u * 2.5f, u * 105, u * 205, u * 3, 0xFF14553C);
+        p.rect(left, top, u * 100, u * 200, u, 0xFF1F7A55);
+        p.line(left, top + u * 145, left + u * 100, top + u * 145, u * .4f, 0x55FFFFFF);
+        for (int hole = 0; hole < 6; hole++) {
+            float hx = left + u * (hole % 2 * 100), hy = top + u * (hole / 2 * 100);
+            p.circle(hx, hy, u * 6.6f, 0xFFB08D57);
+            p.circle(hx, hy, u * 5.6f, 0xFF2B1B10);
+            p.circle(hx, hy, u * 4.4f, 0xFF050505);
+        }
+        for (int i = 15; i >= 0; i--) if (!sunk[i]) ball(p, i, left + u * x[i], top + u * y[i], u * 3);
+        if (rolling || over) return;
+        float bx = left + u * x[0], by = top + u * y[0];
+        if (computer && wait > 0) {
+            float speed = (float) Math.hypot(planX, planY), phase = Math.min(1, wait / 90f);
+            float pull = phase < .85f ? u * 14 * phase / .85f : u * 14 * (1 - (phase - .85f) / .15f);
+            float dx = planX / speed, dy = planY / speed;
+            p.line(bx, by, bx + dx * u * 30, by + dy * u * 30, u * .6f, 0x88FFFFFF);
+            stick(p, bx, by, dx, dy, pull, u);
         }
         float length = (float) Math.hypot(pullX, pullY);
-        if (aiming && !rolling && length >= 3) {
-            float bx = left + u * x[0], by = top + u * y[0], reach = Math.min(length, 45) * u;
-            float dx = pullX / length, dy = pullY / length;
-            p.line(bx, by, bx - dx * reach, by - dy * reach, u * .8f, 0xCCFFFFFF);
-            p.line(bx + dx * u * 5, by + dy * u * 5, bx + dx * (reach + u * 8), by + dy * (reach + u * 8), u * 1.6f, 0xFFD9A066);
+        if (aiming && !computer && length >= 3) {
+            float reach = Math.min(length, 45) * u, dx = -pullX / length, dy = -pullY / length;
+            p.line(bx, by, bx + dx * reach * 1.6f, by + dy * reach * 1.6f, u * .6f, 0xCCFFFFFF);
+            stick(p, bx, by, dx, dy, reach * .4f, u);
         }
     }
 }
