@@ -48,7 +48,7 @@ final class Numbers extends Game {
         old = new ArrayList<>(cells);
         lineA = a;
         lineB = b;
-        animate(450);
+        animate(200);
         cells.set(a, 0);
         cells.set(b, 0);
         for (int row = (cells.size() - 1) / 9; row >= 0; row--) {
@@ -64,34 +64,40 @@ final class Numbers extends Game {
         if (!over && !enabled(0) && find() == null) over = true;
     }
 
-    String[] actions() { return new String[]{"Add numbers (" + adds + ")", "Hint"}; }
+    String[] actions() { return new String[]{"Add numbers (" + adds + ")"}; }
 
-    boolean enabled(int a) { return a == 1 || adds > 0 && cells.size() + 9 <= 150; }
+    private int rows() { return new int[]{3, 6, 9}[level]; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int[] found = find();
+        if (found == null) return false;
+        hintA = found[0];
+        hintB = found[1];
+        scroll = found[0] / 9 - 2;
+        return true;
+    }
+
+    boolean enabled(int a) { return adds > 0 && cells.size() + rows() * 9 <= 450; }
 
     void action(int a) {
-        if (over) return;
-        if (a == 0 && enabled(0)) {
-            adds--;
-            append();
-            selected = -1;
-        } else if (a == 1) {
-            int[] found = find();
-            if (found != null) {
-                hintA = found[0];
-                hintB = found[1];
-                scroll = found[0] / 9 - 2;
-            }
-        }
+        if (over || !enabled(0)) return;
+        adds--;
+        append();
+        selected = -1;
         judge();
     }
 
     private void append() {
         List<Integer> rest = new ArrayList<>(cells);
         rest.removeIf(v -> v == 0);
-        int last = rest.remove(rest.size() - 1);
+        int total = rows() * 9, last = rest.get(rest.size() - 1);
         Collections.shuffle(rest, random);
         cells.add(partner(last));
-        for (int i = 0; i < Math.min(8, rest.size()); i++) cells.add(partner(rest.get(i)));
+        for (int i = 1; i < total; i++) {
+            cells.add(i <= rest.size() ? partner(rest.get(i - 1)) : i % 2 == 0 ? partner(cells.get(cells.size() - 1)) : 1 + random.nextInt(9));
+        }
     }
 
     private int partner(int v) { return v == 5 || random.nextInt(3) == 0 ? v : 10 - v; }
@@ -124,7 +130,7 @@ final class Numbers extends Game {
 
     String status() { return won ? "All cleared!" : over ? "No moves left" : "Match equal numbers or pairs making 10"; }
 
-    String help() { return "Cross out two numbers that are equal or add to 10. They must be neighbors in a row, column or diagonal, or follow each other in reading order, with only cleared cells between. Add numbers puts up to nine new partners at the end. Drag to scroll."; }
+    String help() { return "Cross out two numbers that are equal or add to 10. They must be neighbors in a row, column or diagonal, or follow each other in reading order, with only cleared cells between. Add numbers puts several new rows at the end. Drag to scroll."; }
 
     void draw(Pen p, float w, float h) {
         float s = w / 9;
@@ -136,13 +142,13 @@ final class Numbers extends Game {
             if (y < -.5f || y > h - s * .5f) continue;
             boolean marked = leaving && (i == lineA || i == lineB);
             int color = i == selected || marked ? p.accent() : i == hintA || i == hintB ? 0xFFF08C00 : p.surface();
-            float shrink = marked && t > .6f ? (t - .6f) / .4f * s * .5f : 0;
+            float shrink = marked && t > .5f ? (t - .5f) * s : 0;
             p.rect(x + 2 + shrink, y + 2 + shrink, s - 4 - shrink * 2, s - 4 - shrink * 2, s * .16f, color);
             int v = list.get(i);
             if (v != 0 && shrink == 0) p.write("" + v, x + s / 2, y + s / 2, s * .55f, i == selected || marked ? 0xFFFFFFFF : p.text());
         }
         if (leaving) {
-            float reach = Math.min(1, t * 2.2f);
+            float reach = Math.min(1, t * 4);
             float ax = (lineA % 9 + .5f) * s, ay = (lineA / 9 - scroll + .5f) * s;
             float bx = (lineB % 9 + .5f) * s, by = (lineB / 9 - scroll + .5f) * s;
             p.line(ax, ay, ax + (bx - ax) * reach, ay + (by - ay) * reach, s * .12f, 0xFFF08C00);
