@@ -101,18 +101,20 @@ final class Mahjong extends Game {
         win();
     }
 
-    String[] actions() { return new String[]{"Hint", "Shuffle"}; }
+    String[] actions() { return new String[]{"Shuffle"}; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int[] found = pair();
+        if (found == null) return false;
+        hintA = found[0];
+        hintB = found[1];
+        return true;
+    }
 
     void action(int a) {
         if (over) return;
-        if (a == 0) {
-            int[] found = pair();
-            if (found != null) {
-                hintA = found[0];
-                hintB = found[1];
-            }
-            return;
-        }
         List<Integer> faces = new ArrayList<>();
         for (int[] t : tiles) if (t[4] == 0) faces.add(t[3]);
         selected = hintA = hintB = -1;
