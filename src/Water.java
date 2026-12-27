@@ -6,7 +6,10 @@ final class Water extends Game {
     int[][] tubes;
     transient int selected = -1;
 
-    void reset() { selected = -1; }
+    void reset() {
+        selected = -1;
+        advice = null;
+    }
 
     void start() {
         int colors = new int[]{4, 7, 10}[level];
@@ -17,7 +20,7 @@ final class Water extends Game {
             tubes = new int[colors + 2][4];
             for (int[] t : tubes) Arrays.fill(t, -1);
             for (int i = 0; i < units.size(); i++) tubes[i / 4][i % 4] = units.get(i);
-        } while (solved(tubes) || !solvable(copy(tubes), new HashSet<>(), new int[]{400000}));
+        } while (solved(tubes) || !solvable(copy(tubes), new HashSet<>(), new int[]{400000}, new int[2]));
     }
 
     static int[][] copy(int[][] a) {
@@ -51,7 +54,7 @@ final class Water extends Game {
         return true;
     }
 
-    static boolean solvable(int[][] t, Set<String> seen, int[] budget) {
+    static boolean solvable(int[][] t, Set<String> seen, int[] budget, int[] move) {
         if (solved(t)) return true;
         String[] keys = new String[t.length];
         for (int i = 0; i < t.length; i++) keys[i] = Arrays.toString(t[i]);
@@ -60,7 +63,11 @@ final class Water extends Game {
         for (int a = 0; a < t.length; a++) {
             for (int b = 0; b < t.length; b++) {
                 int[][] next = copy(t);
-                if (pour(next, a, b) && solvable(next, seen, budget)) return true;
+                if (pour(next, a, b) && solvable(next, seen, budget, move)) {
+                    move[0] = a;
+                    move[1] = b;
+                    return true;
+                }
             }
         }
         return false;
@@ -75,6 +82,7 @@ final class Water extends Game {
     }
 
     transient int source = -1, target = -1, moved;
+    private transient int[] advice;
 
     void tap(float x, float y, float w, float h) {
         if (over) return;
@@ -82,6 +90,7 @@ final class Water extends Game {
             float[] b = box(i, w, h);
             if (x < b[0] - b[2] * .3f || x > b[0] + b[2] * 1.3f || y < b[1] - b[2] || y > b[1] + b[3] + b[2] * .5f) continue;
             int before = height(tubes[i]);
+            advice = null;
             if (selected >= 0 && pour(tubes, selected, i)) {
                 source = selected;
                 target = i;
@@ -115,6 +124,16 @@ final class Water extends Game {
         }
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int[] move = new int[2];
+        if (!solvable(copy(tubes), new HashSet<>(), new int[]{150000}, move)) return false;
+        advice = move;
+        selected = move[0];
+        return true;
+    }
+
     void draw(Pen p, float w, float h) {
         boolean pouring = t < 1 && source >= 0;
         for (int i = 0; i < tubes.length; i++) {
@@ -131,7 +150,7 @@ final class Water extends Game {
                 level = stay + moved * (1 - ease());
             }
             liquid(p, b, y, unit, tube, level);
-            p.frame(b[0], y, b[2], b[3], b[2] * .3f, 3, i == selected ? p.accent() : p.muted());
+            p.frame(b[0], y, b[2], b[3], b[2] * .3f, 3, i == selected ? p.accent() : advice != null && i == advice[1] ? 0xFFF08C00 : p.muted());
         }
         if (!pouring) return;
         float[] a = box(source, w, h), b = box(target, w, h);
