@@ -5,6 +5,7 @@ final class Memory extends Game {
     int[] face;
     boolean[] found;
     transient int flipping = -1;
+    private transient int peekA = -1, peekB = -1;
 
     void start() {
         cols = new int[]{4, 5, 6}[level];
@@ -34,6 +35,7 @@ final class Memory extends Game {
             first = second = -1;
             wait = 0;
         }
+        peekA = peekB = -1;
         flipping = at;
         animate(200);
         if (first < 0) {
@@ -59,6 +61,23 @@ final class Memory extends Game {
 
     String help() { return "Turn over two cards at a time and find every matching pair."; }
 
+    void reset() { peekA = peekB = flipping = -1; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        if (first >= 0 && second < 0) peekA = first;
+        else {
+            first = second = -1;
+            wait = 0;
+            peekA = -1;
+            for (int i = 0; peekA < 0 && i < face.length; i++) if (!found[i]) peekA = i;
+        }
+        if (peekA < 0) return false;
+        for (int i = 0; i < face.length; i++) if (i != peekA && face[i] == face[peekA]) peekB = i;
+        return true;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, cols, rows);
         float s = g.cell;
@@ -71,7 +90,7 @@ final class Memory extends Game {
             }
             float wide = (s - 8) * squash, x = g.x(i % cols) + (s - wide) / 2, y = g.y(i / cols) + 4;
             p.rect(x, y, wide, s - 8, s * .14f, up ? p.surface() : p.accent());
-            p.frame(x, y, wide, s - 8, s * .14f, 2, found[i] ? p.muted() : p.line());
+            p.frame(x, y, wide, s - 8, s * .14f, i == peekA || i == peekB ? 8 : 2, i == peekA || i == peekB ? 0xFFF08C00 : found[i] ? p.muted() : p.line());
             if (up && squash > .6f) {
                 int kind = face[i];
                 Shapes.draw(p, kind % 10, PALETTE[kind % 10], x + wide / 2, y + (s - 8) / 2, s * .24f);
