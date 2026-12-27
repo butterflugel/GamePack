@@ -9,9 +9,10 @@ final class Traffic extends Game {
     private transient int held = -1, low, high;
     private transient boolean pressed;
     private transient float startX, startY, drag;
+    private transient int tipCar = -1, tipTo;
 
     void reset() {
-        held = -1;
+        held = tipCar = -1;
         pressed = false;
     }
 
@@ -155,9 +156,10 @@ final class Traffic extends Game {
         if (to != at[held]) {
             at[held] = to;
             moves++;
+            tipCar = -1;
         }
         held = -1;
-        if (at[0] == n - 2) win();
+        if (at[0] == n - 2) escape();
     }
 
     void release() {
@@ -178,19 +180,70 @@ final class Traffic extends Game {
 
     String help() { return "Drag vehicles along their own direction to open a path, then drive the red car out through the exit on the right."; }
 
+    private void escape() {
+        win();
+        animate(800);
+    }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        long origin = 0;
+        for (int i = 0; i < at.length; i++) origin |= (long) at[i] << i * 3;
+        HashMap<Long, Long> firstStep = new HashMap<>();
+        ArrayList<Long> queue = new ArrayList<>();
+        firstStep.put(origin, origin);
+        queue.add(origin);
+        for (int k = 0; k < queue.size() && queue.size() < 200000; k++) {
+            long state = queue.get(k);
+            for (long o : next(cars, state)) {
+                if (firstStep.containsKey(o)) continue;
+                firstStep.put(o, state == origin ? o : firstStep.get(state));
+                if ((o & 7) == n - 2) {
+                    long step = firstStep.get(o);
+                    for (int i = 0; i < at.length; i++) {
+                        int to = (int) (step >> i * 3 & 7);
+                        if (to != at[i]) {
+                            tipCar = i;
+                            tipTo = to;
+                        }
+                    }
+                    return true;
+                }
+                queue.add(o);
+            }
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
         float s = g.cell;
         p.rect(g.x(0), g.y(0), s * n, s * n, s * .15f, p.surface());
         p.rect(g.x(n) - 5, g.y(row), 10, s, 4, p.danger());
+        int[] colors = {0xFF1C7ED6, 0xFF2F9E44, 0xFFF08C00, 0xFF9C36B5, 0xFF0C8599, 0xFF846358, 0xFF5C7CFA, 0xFF495057};
         for (int i = 0; i < cars.size(); i++) {
             int[] c = cars.get(i);
             float along = at[i] + (i == held ? drag : 0);
+            if (i == 0 && won) along += t * t * (n + 1);
             float x = c[0] == 1 ? g.x(0) + along * s : g.x(c[1]), y = c[0] == 1 ? g.y(c[1]) : g.y(0) + along * s;
             float cw = c[0] == 1 ? c[2] * s : s, ch = c[0] == 1 ? s : c[2] * s;
-            int color = i == 0 ? 0xFFE03131 : PALETTE[1 + i % (PALETTE.length - 1)];
-            p.rect(x + 4, y + 4, cw - 8, ch - 8, s * .25f, color);
-            p.rect(x + s * .2f, y + s * .2f, cw - s * .4f, ch - s * .4f, s * .15f, 0x33FFFFFF);
+            if (i == 0) {
+                p.rect(x + s * .2f, y + 1, s * .35f, s - 2, s * .08f, 0xFF212529);
+                p.rect(x + cw - s * .55f, y + 1, s * .35f, s - 2, s * .08f, 0xFF212529);
+                p.rect(x + 3, y + 7, cw - 6, s - 14, s * .3f, 0xFFE03131);
+                p.rect(x + cw * .34f, y + s * .2f, cw * .34f, s * .6f, s * .16f, 0xFFD0EBFF);
+                p.rect(x + cw * .42f, y + s * .2f, cw * .16f, s * .6f, 0, 0xFFC92A2A);
+                p.circle(x + cw - s * .14f, y + s * .3f, s * .07f, 0xFFFFE066);
+                p.circle(x + cw - s * .14f, y + s * .7f, s * .07f, 0xFFFFE066);
+            } else {
+                p.rect(x + 4, y + 4, cw - 8, ch - 8, s * .25f, colors[(i - 1) % colors.length]);
+                p.rect(x + s * .2f, y + s * .2f, cw - s * .4f, ch - s * .4f, s * .15f, 0x33FFFFFF);
+            }
+            if (i == tipCar) {
+                float tx = c[0] == 1 ? g.x(tipTo) : x, ty = c[0] == 1 ? y : g.y(tipTo);
+                p.frame(tx + 4, ty + 4, cw - 8, ch - 8, s * .25f, 8, 0xFFF76707);
+            }
         }
     }
 }
