@@ -11,15 +11,16 @@ final class Mahjong extends Game {
     void start() {
         do {
             tiles.clear();
-            layer(0, 0, 0, 8, level == 0 ? 6 : 8);
-            layer(1, 2, 2, 6, level == 0 ? 4 : 6);
-            if (level == 1) layer(2, 4, 4, 4, 2);
-            if (level == 2) {
-                layer(2, 4, 4, 4, 4);
-                layer(3, 6, 6, 2, 2);
-            }
+            layer(0, 0, 0, wide(), tall());
+            layer(1, 2, 2, wide() - 2, tall() - 2);
+            if (level > 0) layer(2, 4, 4, wide() - 4, tall() - 4);
+            if (level == 2) layer(3, 6, 6, 2, 2);
         } while (!deal(null));
     }
+
+    private int wide() { return new int[]{6, 6, 8}[level]; }
+
+    private int tall() { return new int[]{6, 8, 9}[level]; }
 
     private void layer(int z, int x, int y, int cols, int rows) {
         for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) tiles.add(new int[]{x + c * 2, y + r * 2, z, -1, 0});
@@ -119,9 +120,9 @@ final class Mahjong extends Game {
     }
 
     private float[] box(int i, float w, float h) {
-        float unit = Math.min(w / 16.8f, h / ((level == 0 ? 12 : 16) * 1.3f + 1));
+        float unit = Math.min(w / (wide() * 2 + .5f), h / (tall() * 2.6f + 1));
         int[] t = tiles.get(i);
-        float ox = (w - unit * 16) / 2, oy = (h - unit * (level == 0 ? 12 : 16) * 1.3f) / 2, lift = t[2] * unit * .22f;
+        float ox = (w - unit * wide() * 2) / 2, oy = (h - unit * tall() * 2.6f) / 2, lift = t[2] * unit * .22f;
         return new float[]{ox + t[0] * unit + lift, oy + t[1] * unit * 1.3f - lift, unit * 2, unit * 2.6f};
     }
 
@@ -136,6 +137,7 @@ final class Mahjong extends Game {
             else selected = selected == i ? -1 : i;
             return;
         }
+        selected = -1;
     }
 
     String status() {
