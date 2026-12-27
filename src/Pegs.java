@@ -14,20 +14,46 @@ final class Pegs extends Game {
 
     void start() {
         balls = new int[]{10, 9, 8}[level];
+        int pattern = random.nextInt(4);
         for (int r = 0; r < 8; r++) {
-            for (int c = 0; c < 9 - r % 2; c++) {
-                if (random.nextInt(100) < 22) continue;
-                pegs.add(new float[]{10 + c * 10 + r % 2 * 5 + random.nextInt(3) - 1, 40 + r * 10 + random.nextInt(3) - 1, 0, 0});
+            float y = 40 + r * 11;
+            for (int k = 0; k < 5; k++) {
+                float off = k * 9.5f, dy = 0;
+                if (pattern == 0) {
+                    off += r % 2 * 4.75f;
+                    if (off / 9.5f + Math.abs(r - 3.5f) > 5) continue;
+                } else if (pattern == 1) {
+                    if (r % 2 == 1) continue;
+                    dy = (k % 2) * 8;
+                } else if (pattern == 2) {
+                    if (k > 2) continue;
+                    double angle = Math.PI * (r + .5) / 8;
+                    off = (float) Math.sin(angle) * (16 + k * 13);
+                    y = 78 - (float) Math.cos(angle) * (16 + k * 11);
+                } else off = 5 + k * 9 + (float) Math.sin(r * .9) * 3;
+                add(50 - off, y + dy);
+                if (off > 2) add(50 + off, y + dy);
             }
         }
         int targets = Math.min(pegs.size(), new int[]{8, 12, 16}[level] + Math.min(stage - 1, 8));
         while (targets > 0) {
             float[] peg = pegs.get(random.nextInt(pegs.size()));
-            if (peg[2] == 0) {
-                peg[2] = 1;
-                targets--;
+            if (peg[2] == 1) continue;
+            for (float[] other : pegs) {
+                if (other[2] == 0 && Math.abs(other[1] - peg[1]) < .1f && Math.abs(other[0] + peg[0] - 100) < .1f && other != peg) {
+                    other[2] = 1;
+                    targets--;
+                }
             }
+            peg[2] = 1;
+            targets--;
         }
+    }
+
+    private void add(float x, float y) {
+        if (x < 4 || x > 96 || y > 126) return;
+        for (float[] q : pegs) if (Math.hypot(q[0] - x, q[1] - y) < 6.5f) return;
+        pegs.add(new float[]{x, y, 0, 0});
     }
 
     boolean undoable() { return false; }
@@ -119,8 +145,7 @@ final class Pegs extends Game {
         float u = f[0], x = f[1], y = f[2];
         p.rect(x, y, u * 100, u * 140, u * 3, p.surface());
         for (float[] q : pegs) {
-            p.circle(x + u * q[0], y + u * q[1], u * 2.4f, q[3] == 1 ? 0xFFFFE066 : q[2] == 1 ? 0xFFF76707 : 0xFF4C6EF5);
-            p.circle(x + u * (q[0] - .7f), y + u * (q[1] - .7f), u * .6f, 0x99FFFFFF);
+            p.sphere(x + u * q[0], y + u * q[1], u * 2.4f, q[3] == 1 ? 0xFFFFE066 : q[2] == 1 ? 0xFFF76707 : 0xFF4C6EF5);
         }
         p.rect(x + u * (bucket - 10), y + u * 136, u * 20, u * 4, u * 1.5f, p.accent());
         p.circle(x + u * 50, y + u * 8, u * 3.4f, p.muted());
@@ -133,6 +158,6 @@ final class Pegs extends Game {
                 if (i % 4 == 0 && px > 2 && px < 98 && py < 138) p.circle(x + u * px, y + u * py, u * .8f, p.text());
             }
         }
-        if (flying) p.circle(x + u * bx, y + u * by, u * 2, p.text());
+        if (flying) p.sphere(x + u * bx, y + u * by, u * 2, 0xFFCED4DA);
     }
 }
