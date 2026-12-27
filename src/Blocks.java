@@ -3,31 +3,41 @@ package com.butterflugel.gamepack;
 final class Blocks extends Game {
     private static final int[][][] SHAPES = {
             {{0, 0}}, {{0, 0}, {1, 0}}, {{0, 0}, {0, 1}}, {{0, 0}, {1, 0}, {2, 0}}, {{0, 0}, {0, 1}, {0, 2}},
-            {{0, 0}, {1, 0}, {0, 1}, {1, 1}}, {{0, 0}, {1, 0}, {2, 0}, {3, 0}}, {{0, 0}, {0, 1}, {0, 2}, {0, 3}},
-            {{0, 0}, {0, 1}, {1, 1}}, {{1, 0}, {0, 1}, {1, 1}}, {{0, 0}, {1, 0}, {2, 0}, {1, 1}},
+            {{0, 0}, {1, 0}, {0, 1}, {1, 1}}, {{0, 0}, {0, 1}, {1, 1}}, {{1, 0}, {0, 1}, {1, 1}},
+            {{0, 0}, {1, 0}, {2, 0}, {3, 0}}, {{0, 0}, {0, 1}, {0, 2}, {0, 3}}, {{0, 0}, {1, 0}, {2, 0}, {1, 1}},
             {{0, 0}, {0, 1}, {0, 2}, {1, 2}}, {{1, 0}, {2, 0}, {0, 1}, {1, 1}}, {{0, 0}, {1, 0}, {1, 1}, {2, 1}},
+            {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}},
             {{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}}};
-    final int[] board = new int[64];
+    int n, points;
+    int[] board;
     int[] tray = {-1, -1, -1};
-    int points;
-    transient int chosen = -1, ghost = -1;
+    private transient int chosen = -1, ghost = -1;
+    private transient boolean pressed, dragging;
+    private transient float fingerX, fingerY;
     private transient int[] burst;
 
-    void reset() { chosen = ghost = -1; }
+    void reset() {
+        chosen = ghost = -1;
+        pressed = dragging = false;
+    }
 
-    void start() { deal(); }
+    void start() {
+        n = 8 + level;
+        board = new int[n * n];
+        deal();
+    }
 
     private void deal() {
-        int range = level == 0 ? 10 : SHAPES.length;
+        int range = new int[]{10, 14, SHAPES.length}[level];
         for (int i = 0; i < 3; i++) tray[i] = random.nextInt(range);
     }
 
-    private int target() { return new int[]{150, 250, 400}[level] + Math.min(stage - 1, 20) * 20; }
+    private int target() { return new int[]{150, 300, 500}[level] + Math.min(stage - 1, 20) * 25; }
 
     private boolean fits(int shape, int at) {
         for (int[] c : SHAPES[shape]) {
-            int x = at % 8 + c[0], y = at / 8 + c[1];
-            if (x > 7 || y > 7 || board[y * 8 + x] != 0) return false;
+            int x = at % n + c[0], y = at / n + c[1];
+            if (x >= n || y >= n || board[y * n + x] != 0) return false;
         }
         return true;
     }
@@ -35,7 +45,7 @@ final class Blocks extends Game {
     private boolean stuck() {
         for (int shape : tray) {
             if (shape < 0) continue;
-            for (int i = 0; i < 64; i++) if (fits(shape, i)) return false;
+            for (int i = 0; i < n * n; i++) if (fits(shape, i)) return false;
         }
         return true;
     }
@@ -43,25 +53,25 @@ final class Blocks extends Game {
     private void place(int slot, int at) {
         int shape = tray[slot];
         if (over || shape < 0 || at < 0 || !fits(shape, at)) return;
-        for (int[] c : SHAPES[shape]) board[at + c[1] * 8 + c[0]] = shape % PALETTE.length + 1;
+        for (int[] c : SHAPES[shape]) board[at + c[1] * n + c[0]] = shape % 10 + 1;
         points += SHAPES[shape].length;
-        boolean[] gone = new boolean[64];
-        for (int k = 0; k < 8; k++) {
+        boolean[] gone = new boolean[n * n];
+        for (int k = 0; k < n; k++) {
             boolean row = true, col = true;
-            for (int i = 0; i < 8; i++) {
-                row &= board[k * 8 + i] != 0;
-                col &= board[i * 8 + k] != 0;
+            for (int i = 0; i < n; i++) {
+                row &= board[k * n + i] != 0;
+                col &= board[i * n + k] != 0;
             }
-            for (int i = 0; i < 8; i++) {
-                if (row) gone[k * 8 + i] = true;
-                if (col) gone[i * 8 + k] = true;
+            for (int i = 0; i < n; i++) {
+                if (row) gone[k * n + i] = true;
+                if (col) gone[i * n + k] = true;
             }
-            if (row) points += 10;
-            if (col) points += 10;
+            if (row) points += 12;
+            if (col) points += 12;
         }
-        int[] cleared = new int[64];
+        int[] cleared = new int[n * n];
         boolean any = false;
-        for (int i = 0; i < 64; i++) {
+        for (int i = 0; i < n * n; i++) {
             if (!gone[i]) continue;
             cleared[i] = board[i];
             board[i] = 0;
@@ -69,7 +79,7 @@ final class Blocks extends Game {
         }
         if (any) {
             burst = cleared;
-            animate(320);
+            animate(350);
         }
         tray[slot] = -1;
         chosen = -1;
@@ -78,44 +88,69 @@ final class Blocks extends Game {
         else if (stuck()) over = true;
     }
 
-    private Grid grid(float w, float h) { return new Grid(w, h * .74f, 8, 8); }
+    private Grid grid(float w, float h) { return new Grid(w, h * .72f, n, n); }
 
-    void tap(float x, float y, float w, float h) {
-        if (y > h * .76f) {
-            int slot = Math.min(2, (int) (x / (w / 3)));
-            chosen = tray[slot] < 0 ? -1 : slot;
-        } else if (chosen >= 0) place(chosen, grid(w, h).at(x, y));
+    private int slot(float x, float w) { return Math.max(0, Math.min(2, (int) (x / (w / 3)))); }
+
+    private float wide(int shape, int axis) {
+        int most = 0;
+        for (int[] c : SHAPES[shape]) most = Math.max(most, c[axis] + 1);
+        return most;
     }
 
-    private int under(float x, float y, float w, float h) {
-        Grid g = grid(w, h);
-        float wide = 0, tall = 0;
-        for (int[] c : SHAPES[tray[chosen]]) {
-            wide = Math.max(wide, c[0] + 1);
-            tall = Math.max(tall, c[1] + 1);
+    private float[] corner(Grid g) {
+        return new float[]{fingerX - wide(tray[chosen], 0) * g.cell / 2, fingerY - (wide(tray[chosen], 1) + 1.2f) * g.cell};
+    }
+
+    private int snap(Grid g) {
+        float[] c = corner(g);
+        int col = Math.round((c[0] - g.left) / g.cell), row = Math.round((c[1] - g.top) / g.cell);
+        return col < 0 || row < 0 || col >= n || row >= n || !fits(tray[chosen], row * n + col) ? -1 : row * n + col;
+    }
+
+    void tap(float x, float y, float w, float h) {
+        if (y > h * .72f) {
+            int slot = slot(x, w);
+            chosen = tray[slot] < 0 || chosen == slot ? -1 : slot;
+            return;
         }
-        return g.at(x - (wide - 1) * g.cell / 2, y - (tall + .5f) * g.cell);
+        int at = grid(w, h).at(x, y);
+        if (at < 0) chosen = -1;
+        else if (chosen >= 0) place(chosen, at);
     }
 
     void move(float x, float y, float w, float h) {
-        if (y > h * .76f && ghost < 0) {
-            int slot = Math.min(2, (int) (x / (w / 3)));
-            if (tray[slot] >= 0) chosen = slot;
+        if (over) return;
+        if (!pressed) {
+            pressed = true;
+            if (y > h * .72f) {
+                int slot = slot(x, w);
+                if (tray[slot] >= 0) {
+                    chosen = slot;
+                    dragging = true;
+                }
+            } else dragging = chosen >= 0;
         }
-        if (chosen >= 0) ghost = under(x, y, w, h);
+        if (!dragging) return;
+        fingerX = x;
+        fingerY = y;
+        ghost = snap(grid(w, h));
     }
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
-        if (chosen >= 0 && y1 > h * .76f) place(chosen, under(x2, y2, w, h));
+        if (dragging && ghost >= 0) place(chosen, ghost);
     }
 
-    void release() { ghost = -1; }
+    void release() {
+        pressed = dragging = false;
+        ghost = -1;
+    }
 
     int score() { return points; }
 
-    String status() { return won ? "Target reached!" : over ? "No room left. Undo or start again" : "Score " + points + " / " + target(); }
+    String status() { return won ? "Target reached!" : over ? "No room left" : "Score " + points + " / " + target(); }
 
-    String help() { return "Drag a piece onto the board, or tap a piece and then a square. Full rows and columns clear. Reach the target score to finish the level."; }
+    String help() { return "Drag a piece from the bottom onto the board; it floats above your finger. You can also tap a piece and then a square. Full rows and columns clear."; }
 
     private void piece(Pen p, int shape, float x, float y, float s, int color) {
         for (int[] c : SHAPES[shape]) p.rect(x + c[0] * s + 1, y + c[1] * s + 1, s - 2, s - 2, s * .18f, color);
@@ -124,28 +159,26 @@ final class Blocks extends Game {
     void draw(Pen p, float w, float h) {
         Grid g = grid(w, h);
         float s = g.cell;
-        for (int i = 0; i < 64; i++) {
-            p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .18f, board[i] == 0 ? p.surface() : PALETTE[board[i] - 1]);
+        for (int i = 0; i < n * n; i++) {
+            p.rect(g.x(i % n) + 1, g.y(i / n) + 1, s - 2, s - 2, s * .18f, board[i] == 0 ? p.surface() : PALETTE[board[i] - 1]);
         }
         if (t < 1 && burst != null) {
-            for (int i = 0; i < 64; i++) {
+            for (int i = 0; i < n * n; i++) {
                 if (burst[i] == 0) continue;
                 float side = (s - 2) * (1 - ease());
-                p.rect(g.x(i % 8) + (s - side) / 2, g.y(i / 8) + (s - side) / 2, side, side, side * .3f, PALETTE[burst[i] - 1]);
+                p.rect(g.x(i % n) + (s - side) / 2, g.y(i / n) + (s - side) / 2, side, side, side * .3f, PALETTE[burst[i] - 1]);
             }
         }
-        if (chosen >= 0 && ghost >= 0 && fits(tray[chosen], ghost)) {
-            piece(p, tray[chosen], g.x(ghost % 8), g.y(ghost / 8), s, (PALETTE[tray[chosen] % PALETTE.length] & 0x00FFFFFF) | 0x80000000);
-        }
+        if (dragging && ghost >= 0) piece(p, tray[chosen], g.x(ghost % n), g.y(ghost / n), s, (PALETTE[tray[chosen] % 10] & 0x00FFFFFF) | 0x70000000);
         for (int i = 0; i < 3; i++) {
-            if (i == chosen) p.frame(i * w / 3 + 4, h * .76f, w / 3 - 8, h * .23f, 16, 3, p.accent());
-            if (tray[i] < 0) continue;
-            float unit = Math.min(w / 15, h * .05f), wide = 0, tall = 0;
-            for (int[] c : SHAPES[tray[i]]) {
-                wide = Math.max(wide, c[0] + 1);
-                tall = Math.max(tall, c[1] + 1);
-            }
-            piece(p, tray[i], (i + .5f) * w / 3 - wide * unit / 2, h * .875f - tall * unit / 2, unit, PALETTE[tray[i] % PALETTE.length]);
+            if (i == chosen && !dragging) p.frame(i * w / 3 + 4, h * .74f, w / 3 - 8, h * .25f, 16, 3, p.accent());
+            if (tray[i] < 0 || dragging && i == chosen) continue;
+            float unit = Math.min(w / 17, h * .045f);
+            piece(p, tray[i], (i + .5f) * w / 3 - wide(tray[i], 0) * unit / 2, h * .865f - wide(tray[i], 1) * unit / 2, unit, PALETTE[tray[i] % 10]);
+        }
+        if (dragging) {
+            float[] c = corner(g);
+            piece(p, tray[chosen], c[0], c[1], s, PALETTE[tray[chosen] % 10]);
         }
     }
 }
