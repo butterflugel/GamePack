@@ -230,6 +230,7 @@ final class Chess extends Game {
 
     void tap(float x, float y, float w, float h) {
         int at = new Grid(w, h, 8, 8).at(x, y);
+        if (at < 0) selected = -1;
         if (over || side != 1 || at < 0) return;
         if (selected >= 0) {
             for (int[] m : legal()) {
