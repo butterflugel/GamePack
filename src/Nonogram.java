@@ -144,6 +144,20 @@ final class Nonogram extends Game {
 
     String help() { return "Each number is a run of filled cells in that row or column, in order, with at least one gap between runs. Drag to fill or mark several cells. Use Mark for cells you know are empty. Three wrong fills lose the level."; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = 0; i < n * n; i++) {
+            if (!picture[i] || cells[i] == 1) continue;
+            cells[i] = 1;
+            boolean left = false;
+            for (int k = 0; k < n * n; k++) left |= picture[k] && cells[k] != 1;
+            if (!left) win();
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         float[] l = layout(w, h);
         float s = l[0], left = l[1], top = l[2];
