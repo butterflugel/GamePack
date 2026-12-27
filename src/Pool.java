@@ -10,8 +10,12 @@ final class Pool extends Game {
     private String note = "Your shot: solids 1–7";
     private transient float aimX, aimY, pullX, pullY;
     private transient boolean aiming;
+    private transient float[] advice;
 
-    void reset() { aiming = false; }
+    void reset() {
+        aiming = false;
+        advice = null;
+    }
 
     void start() {
         x[0] = 50;
@@ -64,6 +68,7 @@ final class Pool extends Game {
     void release() { aiming = false; }
 
     private void shoot(float sx, float sy) {
+        advice = null;
         vx[0] = sx;
         vy[0] = sy;
         rolling = true;
@@ -181,11 +186,27 @@ final class Pool extends Game {
         note = computer ? "Computer is aiming" : "Your shot: " + (remaining(false) == 0 ? "sink the 8" : "solids 1–7");
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        if (computer || rolling) return false;
+        advice = best(false);
+        return true;
+    }
+
     private void plan() {
+        float[] aim = best(true);
+        double angle = Math.atan2(aim[1], aim[0]) + random.nextGaussian() * new float[]{.07f, .03f, .008f}[level];
+        float speed = Math.min(3.4f, 1.5f + (float) Math.hypot(aim[0], aim[1]) * .02f);
+        planX = (float) Math.cos(angle) * speed;
+        planY = (float) Math.sin(angle) * speed;
+    }
+
+    private float[] best(boolean machine) {
         float bestX = 50 - x[0], bestY = 60 - y[0], best = -1e9f;
-        boolean onlyEight = remaining(true) == 0;
+        boolean onlyEight = remaining(machine) == 0;
         for (int ball = 1; ball < 16; ball++) {
-            if (sunk[ball] || (onlyEight ? ball != 8 : !owns(ball, true))) continue;
+            if (sunk[ball] || (onlyEight ? ball != 8 : !owns(ball, machine))) continue;
             if (best == -1e9f) {
                 bestX = x[ball] - x[0];
                 bestY = y[ball] - y[0];
@@ -208,11 +229,7 @@ final class Pool extends Game {
                 }
             }
         }
-        float length = Math.max(.1f, (float) Math.hypot(bestX, bestY));
-        double angle = Math.atan2(bestY, bestX) + random.nextGaussian() * new float[]{.07f, .03f, .008f}[level];
-        float speed = Math.min(3.4f, 1.5f + length * .02f);
-        planX = (float) Math.cos(angle) * speed;
-        planY = (float) Math.sin(angle) * speed;
+        return new float[]{bestX, bestY};
     }
 
     private boolean blocked(float ax, float ay, float bx, float by, int target) {
@@ -251,8 +268,8 @@ final class Pool extends Game {
             ux /= len;
             uy /= len;
             float vx2 = a[1] * uz - a[2] * uy, vy2 = a[2] * ux - a[0] * uz, vz = a[0] * uy - a[1] * ux;
-            for (int k = 0; k < 28; k++) {
-                float c = (float) Math.cos(k * Math.PI / 14), s = (float) Math.sin(k * Math.PI / 14);
+            for (int k = 0; k < 56; k++) {
+                float c = (float) Math.cos(k * Math.PI / 28), s = (float) Math.sin(k * Math.PI / 28);
                 if (uz * c + vz * s < -.15f) continue;
                 p.circle(bx + (ux * c + vx2 * s) * r * .66f, by + (uy * c + vy2 * s) * r * .66f, r * .34f, color);
             }
@@ -282,6 +299,7 @@ final class Pool extends Game {
         for (int i = 15; i >= 0; i--) if (!sunk[i]) ball(p, i, left + u * x[i], top + u * y[i], u * 3);
         if (rolling || over) return;
         float bx = left + u * x[0], by = top + u * y[0];
+        if (advice != null && !aiming) p.line(bx, by, bx + advice[0] * u, by + advice[1] * u, u * .9f, 0xFFF08C00);
         if (computer && wait > 0) {
             float speed = (float) Math.hypot(planX, planY), phase = Math.min(1, wait / 90f);
             float pull = phase < .85f ? u * 14 * phase / .85f : u * 14 * (1 - (phase - .85f) / .15f);
