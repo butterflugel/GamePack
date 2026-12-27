@@ -11,13 +11,13 @@ final class Blocks extends Game {
     int n, points;
     int[] board;
     int[] tray = {-1, -1, -1};
-    private transient int chosen = -1, ghost = -1;
+    private transient int chosen = -1, ghost = -1, advised = -1;
     private transient boolean pressed, dragging;
     private transient float fingerX, fingerY;
     private transient int[] burst;
 
     void reset() {
-        chosen = ghost = -1;
+        chosen = ghost = advised = -1;
         pressed = dragging = false;
     }
 
@@ -32,7 +32,22 @@ final class Blocks extends Game {
         for (int i = 0; i < 3; i++) tray[i] = random.nextInt(range);
     }
 
-    private int target() { return new int[]{150, 300, 500}[level] + Math.min(stage - 1, 20) * 25; }
+    boolean endless() { return true; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int slot = 0; slot < 3; slot++) {
+            if (tray[slot] < 0) continue;
+            for (int i = 0; i < n * n; i++) {
+                if (!fits(tray[slot], i)) continue;
+                chosen = slot;
+                advised = i;
+                return true;
+            }
+        }
+        return false;
+    }
 
     private boolean fits(int shape, int at) {
         for (int[] c : SHAPES[shape]) {
@@ -82,10 +97,10 @@ final class Blocks extends Game {
             animate(350);
         }
         tray[slot] = -1;
+        advised = -1;
         chosen = -1;
         if (tray[0] < 0 && tray[1] < 0 && tray[2] < 0) deal();
-        if (points >= target()) win();
-        else if (stuck()) over = true;
+        if (stuck()) over = true;
     }
 
     private Grid grid(float w, float h) { return new Grid(w, h * .72f, n, n); }
@@ -148,7 +163,7 @@ final class Blocks extends Game {
 
     int score() { return points; }
 
-    String status() { return won ? "Target reached!" : over ? "No room left" : "Score " + points + " / " + target(); }
+    String status() { return over ? "No room left · Score " + points : "Score " + points; }
 
     String help() { return "Drag a piece from the bottom onto the board; it floats above your finger. You can also tap a piece and then a square. Full rows and columns clear."; }
 
@@ -169,6 +184,7 @@ final class Blocks extends Game {
                 p.rect(g.x(i % n) + (s - side) / 2, g.y(i / n) + (s - side) / 2, side, side, side * .3f, PALETTE[burst[i] - 1]);
             }
         }
+        if (advised >= 0 && chosen >= 0 && !dragging) piece(p, tray[chosen], g.x(advised % n), g.y(advised / n), s, 0x99F08C00);
         if (dragging && ghost >= 0) piece(p, tray[chosen], g.x(ghost % n), g.y(ghost / n), s, (PALETTE[tray[chosen] % 10] & 0x00FFFFFF) | 0x70000000);
         for (int i = 0; i < 3; i++) {
             if (i == chosen && !dragging) p.frame(i * w / 3 + 4, h * .74f, w / 3 - 8, h * .25f, 16, 3, p.accent());
