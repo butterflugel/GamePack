@@ -13,5 +13,7 @@ interface Pen {
     void circle(float x, float y, float r, int color);
     void line(float x1, float y1, float x2, float y2, float width, int color);
     void poly(int color, float... points);
+    void sphere(float x, float y, float r, int color);
+    void gloss(float x, float y, float r);
     void write(String value, float x, float y, float size, int color);
 }
