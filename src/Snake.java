@@ -3,7 +3,7 @@ package com.butterflugel.gamepack;
 import java.util.*;
 
 final class Snake extends Game {
-    private static final int COLS = 15, ROWS = 20;
+    private int cols, rows;
     ArrayList<Integer> body = new ArrayList<>(), turns = new ArrayList<>();
     int dir, food, eaten;
     private transient boolean anchored;
@@ -12,15 +12,24 @@ final class Snake extends Game {
     void reset() { anchored = false; }
 
     void start() {
-        int head = 10 * COLS + 7;
-        body.add(head);
-        body.add(head - 1);
-        body.add(head - 2);
+        cols = new int[]{13, 15, 18}[level];
+        rows = new int[]{17, 21, 25}[level];
+        spawn();
         drop();
     }
 
+    private void spawn() {
+        body.clear();
+        turns.clear();
+        dir = 0;
+        int head = rows / 2 * cols + cols / 2;
+        body.add(head);
+        body.add(head - 1);
+        body.add(head - 2);
+    }
+
     private void drop() {
-        do food = random.nextInt(COLS * ROWS);
+        do food = random.nextInt(cols * rows);
         while (body.contains(food));
     }
 
@@ -35,12 +44,15 @@ final class Snake extends Game {
     void tick() {
         if (over) return;
         if (!turns.isEmpty()) dir = turns.remove(0);
-        int x = body.get(0) % COLS + Pointers.DIRS[dir][0], y = body.get(0) / COLS + Pointers.DIRS[dir][1];
-        int head = y * COLS + x;
+        int x = body.get(0) % cols + Pointers.DIRS[dir][0], y = body.get(0) / cols + Pointers.DIRS[dir][1];
+        int head = y * cols + x;
         boolean eats = head == food;
-        if (x < 0 || y < 0 || x >= COLS || y >= ROWS
+        if (x < 0 || y < 0 || x >= cols || y >= rows
                 || body.subList(0, body.size() - (eats ? 0 : 1)).contains(head)) {
-            over = true;
+            if (!strike()) {
+                spawn();
+                if (body.contains(food)) drop();
+            }
             return;
         }
         body.add(0, head);
@@ -73,18 +85,18 @@ final class Snake extends Game {
 
     int score() { return eaten; }
 
-    String status() { return (over && !won ? "Game over · " : "") + "Food " + eaten + " / " + goal(); }
+    String status() { return (over && !won ? "Game over · " : hearts() + " · ") + "Food " + eaten + " / " + goal(); }
 
     String help() { return "Swipe to turn; keep your finger down and swipe again for quick turns. Eat the food and avoid the walls and yourself."; }
 
     void draw(Pen p, float w, float h) {
-        Grid g = new Grid(w, h, COLS, ROWS);
+        Grid g = new Grid(w, h, cols, rows);
         float s = g.cell;
-        p.rect(g.x(0), g.y(0), s * COLS, s * ROWS, s * .3f, p.surface());
-        p.circle(g.x(food % COLS) + s / 2, g.y(food / COLS) + s / 2, s * .38f, p.danger());
+        p.rect(g.x(0), g.y(0), s * cols, s * rows, s * .3f, p.surface());
+        p.circle(g.x(food % cols) + s / 2, g.y(food / cols) + s / 2, s * .38f, p.danger());
         for (int i = body.size() - 1; i >= 0; i--) {
             int c = body.get(i);
-            p.rect(g.x(c % COLS) + 1, g.y(c / COLS) + 1, s - 2, s - 2, s * .3f, i == 0 ? p.accent() : 0xFF2F9E44);
+            p.rect(g.x(c % cols) + 1, g.y(c / cols) + 1, s - 2, s - 2, s * .3f, i == 0 ? p.accent() : 0xFF2F9E44);
         }
     }
 }
