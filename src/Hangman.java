@@ -1,19 +1,15 @@
 package com.butterflugel.gamepack;
 
 final class Hangman extends Game {
-    static final String[][] WORDS = {
-            {"Animals", "TIGER RABBIT DOLPHIN GIRAFFE PENGUIN MONKEY TURTLE FALCON BADGER OTTER WALRUS PANTHER BUFFALO LIZARD SPARROW CHEETAH KANGAROO HEDGEHOG FLAMINGO OCTOPUS SQUIRREL CROCODILE"},
-            {"Food", "BANANA CHEESE BURGER NOODLES PANCAKE AVOCADO BISCUIT MUSTARD PUMPKIN APRICOT COCONUT YOGURT SANDWICH CUCUMBER DUMPLING PINEAPPLE BROCCOLI OMELETTE CINNAMON BLUEBERRY"},
-            {"Places", "LIBRARY HARBOR MUSEUM VILLAGE DESERT ISLAND MARKET STADIUM AIRPORT BAKERY CASTLE FOREST VOLCANO GLACIER LIGHTHOUSE HOSPITAL MOUNTAIN WATERFALL"},
-            {"Things", "PENCIL WINDOW BUCKET HAMMER CAMERA PILLOW LADDER MIRROR BLANKET COMPASS LANTERN KEYBOARD UMBRELLA BACKPACK TELESCOPE SCISSORS NOTEBOOK CALENDAR"}};
     String word, category;
     int guessed, misses;
 
     void start() {
-        String[] group = WORDS[random.nextInt(WORDS.length)];
-        String[] words = group[1].split(" ");
+        String[] group = Words.LIST[random.nextInt(Words.LIST.length)];
         category = group[0];
-        word = words[random.nextInt(words.length)];
+        String[] words = group[1].split(" ");
+        do word = words[random.nextInt(words.length)];
+        while (level == 0 && word.length() > 6 || level == 2 && word.length() < 7);
     }
 
     private int allowed() { return new int[]{8, 6, 5}[level]; }
