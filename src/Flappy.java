@@ -83,6 +83,6 @@ final class Flappy extends Game {
         p.circle(bx, by, u * 4, 0xFFFFD43B);
         p.circle(bx + u * 1.6f, by - u * 2f, u * 1.2f, 0xFFFFFFFF);
         p.circle(bx + u * 2f, by - u * 2f, u * .55f, 0xFF111111);
-        p.poly(0xFFF08C00, bx + u * 3.4f, by - u * 1.3f, bx + u * 7.2f, by, bx + u * 3.4f, by + u * 1.3f);
+        p.poly(0xFFF08C00, bx + u * 3.6f, by - u * .9f, bx + u * 5.8f, by, bx + u * 3.6f, by + u * .9f);
     }
 }
