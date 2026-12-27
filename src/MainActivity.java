@@ -13,6 +13,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -33,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
+    private static final String ENDLESS = " match tetris blocks snake twenty flappy tower echo invaders merge fruit bowling run count ";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ArrayDeque<byte[]> past = new ArrayDeque<>();
@@ -45,6 +48,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private LinearLayout actions;
     private Board board;
+    private TextView hintKey;
+    private ToneGenerator sound;
     private int homeScroll;
     private ScrollView homeList;
 
@@ -55,6 +60,7 @@ public class MainActivity extends Activity {
                 game.tick();
                 record();
                 refresh();
+                beep();
             }
             handler.postDelayed(this, game.tickMillis());
         }
@@ -98,9 +104,20 @@ public class MainActivity extends Activity {
         ponder();
     }
 
+    private void beep() {
+        if (game == null || game.tone < 0) return;
+        int[] notes = {ToneGenerator.TONE_DTMF_1, ToneGenerator.TONE_DTMF_3, ToneGenerator.TONE_DTMF_5,
+                ToneGenerator.TONE_DTMF_7, ToneGenerator.TONE_DTMF_9, ToneGenerator.TONE_DTMF_D};
+        try {
+            if (sound == null) sound = new ToneGenerator(AudioManager.STREAM_MUSIC, 60);
+            sound.startTone(notes[game.tone], 180);
+        } catch (RuntimeException ignored) {}
+        game.tone = -1;
+    }
+
     protected void onPause() {
         resumed = false;
-        if (game != null && game.realtime()) paused = true;
+        if (game != null && game.waiting()) paused = true;
         save();
         refresh();
         super.onPause();
@@ -109,6 +126,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         worker.shutdown();
+        if (sound != null) sound.release();
         super.onDestroy();
     }
 
@@ -225,7 +243,9 @@ public class MainActivity extends Activity {
 
     private String stat(String id) {
         int level = prefs.getInt("level_" + id, 0);
-        return "Level " + prefs.getInt("stage_" + id + level, 1) + " · " + new String[]{"Easy", "Med", "Hard"}[level];
+        String progress = ENDLESS.contains(" " + id + " ") ? "Best " + prefs.getInt("best_" + id + level, 0)
+                : "Level " + prefs.getInt("stage_" + id + level, 1);
+        return progress + " · " + new String[]{"Easy", "Med", "Hard"}[level];
     }
 
     private Game build(String id) {
@@ -247,7 +267,7 @@ public class MainActivity extends Activity {
         past.clear();
         game = loaded != null && !loaded.over ? loaded : build(Game.IDS[at]);
         counted = false;
-        paused = game.realtime();
+        paused = game.waiting();
         buildGame();
         start();
     }
@@ -256,7 +276,7 @@ public class MainActivity extends Activity {
         past.clear();
         game = build(Game.IDS[index]);
         counted = false;
-        paused = game.realtime();
+        paused = game.waiting();
         buildActions();
         start();
         save();
@@ -276,6 +296,22 @@ public class MainActivity extends Activity {
         TextView name = plain(Game.NAMES[index], 15, text);
         name.setPadding(dp(8), 0, 0, 0);
         bar.addView(name, weighted());
+        hintKey = null;
+        if (game.hintable()) {
+            hintKey = plain("", 13, accent);
+            hintKey.setTypeface(null, Typeface.BOLD);
+            hintKey.setGravity(Gravity.CENTER);
+            hintKey.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), null, new ColorDrawable(Color.WHITE)));
+            hintKey.setOnClickListener(v -> {
+                if (game.over || game.thinking() || game.hints <= 0) return;
+                paused = false;
+                byte[] before = game.pack();
+                game.useHint();
+                after(before);
+                save();
+            });
+            bar.addView(hintKey, new LinearLayout.LayoutParams(dp(64), dp(44)));
+        }
         if (game.undoable()) bar.addView(button("undo", "Undo", v -> undo()), square(44));
         bar.addView(button("plus", "New game", v -> askNew()), square(44));
         bar.addView(button("panelRight", "Game options", v -> openPane(Gravity.RIGHT)), square(44));
@@ -338,8 +374,14 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (game == null || status == null) return;
-        status.setText(paused && !game.over ? "Level " + game.stage + " · Touch to play"
-                : "Level " + game.stage + " · " + game.status() + (game.over ? game.won ? " · Next level…" : " · Restarting…" : ""));
+        status.setText(paused && !game.over ? "Touch to play"
+                : (game.endless() ? "" : "Level " + game.stage + " · ") + game.status()
+                + (game.endless() ? " · Best " + Math.max(game.score(), prefs.getInt("best_" + Game.IDS[index] + game.level, 0)) : "")
+                + (game.over ? game.won ? " · Next level…" : " · Restarting…" : ""));
+        if (hintKey != null) {
+            hintKey.setText("Hint " + game.hints);
+            hintKey.setAlpha(game.hints > 0 ? 1f : .35f);
+        }
         String[] names = game.actions();
         int at = 0;
         for (int r = 0; r < actions.getChildCount(); r++) {
@@ -370,6 +412,7 @@ public class MainActivity extends Activity {
         }
         record();
         refresh();
+        beep();
         ponder();
     }
 
@@ -377,7 +420,9 @@ public class MainActivity extends Activity {
         if (!game.over || counted) return;
         counted = true;
         final Game finished = game;
-        if (game.won) prefs.edit().putInt("stage_" + Game.IDS[index] + game.level, game.stage + 1).apply();
+        String key = Game.IDS[index] + game.level;
+        if (game.won) prefs.edit().putInt("stage_" + key, game.stage + 1).apply();
+        if (game.endless() && game.score() > prefs.getInt("best_" + key, 0)) prefs.edit().putInt("best_" + key, game.score()).apply();
         save();
         handler.postDelayed(() -> {
             if (game == finished && !isDestroyed()) advance();
@@ -390,7 +435,7 @@ public class MainActivity extends Activity {
         game = build(Game.IDS[index]);
         if (finished.won) game.carry(finished);
         counted = false;
-        paused = game.realtime();
+        paused = game.waiting();
         buildActions();
         start();
         save();
@@ -401,6 +446,7 @@ public class MainActivity extends Activity {
         int mode = game.selectedAction();
         Game previous = Game.unpack(past.pop());
         if (previous == null) return;
+        previous.hints = Math.min(previous.hints, game.hints);
         game = previous;
         if (mode >= 0) game.action(mode);
         refresh();
@@ -525,7 +571,10 @@ public class MainActivity extends Activity {
 
     private void wipe(String id) {
         SharedPreferences.Editor edit = prefs.edit();
-        for (int level = 0; level < 3; level++) edit.remove("stage_" + id + level);
+        for (int level = 0; level < 3; level++) {
+            edit.remove("stage_" + id + level);
+            edit.remove("best_" + id + level);
+        }
         edit.apply();
         new AtomicFile(new File(getFilesDir(), "save_" + id)).delete();
     }
@@ -591,7 +640,12 @@ public class MainActivity extends Activity {
                         game.deselect();
                         return false;
                     }
+                    boolean resuming = paused && game.realtime();
                     paused = false;
+                    if (resuming) {
+                        refresh();
+                        return false;
+                    }
                     downX = x;
                     downY = y;
                     dragged = held = false;
