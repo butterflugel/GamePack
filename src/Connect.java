@@ -10,7 +10,7 @@ final class Connect extends Game {
     void reset() { active = -1; }
 
     void start() {
-        n = new int[]{5, 6, 7}[level];
+        n = new int[]{5, 7, 9}[level];
         List<List<Integer>> parts;
         do parts = split(Fill.route(n, random, n * 4));
         while (parts == null);
@@ -25,7 +25,7 @@ final class Connect extends Game {
     private List<List<Integer>> split(List<Integer> route) {
         List<List<Integer>> parts = new ArrayList<>();
         List<Integer> part = new ArrayList<>();
-        int limit = 3 + random.nextInt(n);
+        int limit = 4 + random.nextInt(n);
         for (int cell : route) {
             boolean touches = false;
             for (int i = 0; i < part.size() - 1; i++) touches |= beside(part.get(i), cell);
@@ -33,7 +33,7 @@ final class Connect extends Game {
                 if (part.size() < 3) return null;
                 parts.add(part);
                 part = new ArrayList<>();
-                limit = 3 + random.nextInt(n);
+                limit = 4 + random.nextInt(n);
             }
             part.add(cell);
         }
