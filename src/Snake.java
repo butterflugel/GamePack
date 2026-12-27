@@ -33,13 +33,13 @@ final class Snake extends Game {
         while (body.contains(food));
     }
 
-    private int goal() { return new int[]{10, 15, 20}[level]; }
+    boolean endless() { return true; }
 
     boolean undoable() { return false; }
 
     boolean realtime() { return true; }
 
-    int tickMillis() { return Math.max(70, new int[]{210, 165, 125}[level] - (stage - 1) * 6); }
+    int tickMillis() { return Math.max(70, new int[]{210, 165, 125}[level] - eaten * 2); }
 
     void tick() {
         if (over) return;
@@ -57,8 +57,10 @@ final class Snake extends Game {
         }
         body.add(0, head);
         if (!eats) body.remove(body.size() - 1);
-        else if (++eaten >= goal()) win();
-        else drop();
+        else {
+            eaten++;
+            drop();
+        }
     }
 
     private void steer(int next) {
@@ -85,9 +87,9 @@ final class Snake extends Game {
 
     int score() { return eaten; }
 
-    String status() { return (over && !won ? "Game over · " : hearts() + " · ") + "Food " + eaten + " / " + goal(); }
+    String status() { return (over ? "Game over · " : hearts() + " · ") + "Food " + eaten; }
 
-    String help() { return "Swipe to turn; keep your finger down and swipe again for quick turns. Eat the food and avoid the walls and yourself."; }
+    String help() { return "Swipe to turn; keep your finger down and swipe again for quick turns. Eat as much as you can and avoid the walls and yourself."; }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, cols, rows);
