@@ -4,7 +4,7 @@ import java.util.*;
 
 final class Pointers extends Game {
     static final int[][] DIRS = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-    int cols, rows, lives = 3;
+    int cols, rows;
     ArrayList<ArrayList<Integer>> arrows = new ArrayList<>();
     ArrayList<Integer> facing = new ArrayList<>();
     transient ArrayList<Integer> leaving;
@@ -78,13 +78,16 @@ final class Pointers extends Game {
             if (free(i)) release(i);
             else {
                 blocked = i;
-                if (--lives == 0) over = true;
+                shake(i);
+                strike();
             }
             return;
         }
     }
 
-    String status() { return won ? "All released!" : over ? "Out of lives. Undo or start again" : "Lives " + lives + " · Left " + arrows.size(); }
+    String status() { return won ? "All released!" : over ? "Three blocked taps" : hearts() + " · Left " + arrows.size(); }
+
+    boolean undoable() { return false; }
 
     String help() { return "Tap a pointer to release it. It leaves only if the whole path in front of its head is empty. Tapping a blocked one costs a life."; }
 
@@ -104,7 +107,7 @@ final class Pointers extends Game {
         for (int i = 0; i < arrows.size(); i++) {
             List<Float> xs = new ArrayList<>(), ys = new ArrayList<>();
             for (int c : arrows.get(i)) {
-                xs.add(cx(g, c));
+                xs.add(cx(g, c) + wobble(i, g.cell));
                 ys.add(cy(g, c));
             }
             arrow(p, g, xs, ys, facing.get(i), i == blocked ? p.danger() : p.text());
