@@ -3,48 +3,55 @@ package com.butterflugel.gamepack;
 import java.util.*;
 
 final class Twenty extends Game {
-    int[] cells = new int[16];
+    int n;
+    int[] cells;
     int points;
     transient int[][] slides;
     transient int born = -1;
 
-    void reset() { born = -1; }
+    void reset() { born = advised = -1; }
 
     void start() {
+        n = level == 2 ? 5 : 4;
+        cells = new int[n * n];
+        if (level == 2) cells[12] = -1;
+        if (level == 1) add();
         add();
         add();
     }
 
     private void add() {
         List<Integer> free = new ArrayList<>();
-        for (int i = 0; i < 16; i++) if (cells[i] == 0) free.add(i);
+        for (int i = 0; i < n * n; i++) if (cells[i] == 0) free.add(i);
         born = free.get(random.nextInt(free.size()));
         cells[born] = random.nextInt(10) == 0 ? 4 : 2;
     }
 
-    private int goal() { return new int[]{512, 1024, 2048}[level]; }
+    boolean endless() { return true; }
 
     private int index(int dir, int line, int k) {
-        if (dir == 0) return line * 4 + 3 - k;
-        if (dir == 1) return (3 - k) * 4 + line;
-        if (dir == 2) return line * 4 + k;
-        return k * 4 + line;
+        if (dir == 0) return line * n + n - 1 - k;
+        if (dir == 1) return (n - 1 - k) * n + line;
+        if (dir == 2) return line * n + k;
+        return k * n + line;
     }
 
-    void push(int dir) {
-        if (over) return;
-        int[] next = new int[16];
-        List<int[]> moves = new ArrayList<>();
+    private boolean slide(int dir, int[] next, List<int[]> moves) {
         boolean changed = false;
-        for (int line = 0; line < 4; line++) {
+        for (int line = 0; line < n; line++) {
             int to = -1;
             boolean merged = true;
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < n; k++) {
                 int from = index(dir, line, k), v = cells[from];
                 if (v == 0) continue;
+                if (v < 0) {
+                    next[from] = v;
+                    to = k;
+                    merged = true;
+                    continue;
+                }
                 if (!merged && next[index(dir, line, to)] == v) {
                     next[index(dir, line, to)] = v * 2;
-                    points += v * 2;
                     merged = true;
                 } else {
                     next[index(dir, line, ++to)] = v;
@@ -55,22 +62,46 @@ final class Twenty extends Game {
                 moves.add(new int[]{from, target, v});
             }
         }
-        if (!changed) return;
+        return changed;
+    }
+
+    void push(int dir) {
+        if (over) return;
+        int[] next = new int[n * n];
+        List<int[]> moves = new ArrayList<>();
+        if (!slide(dir, next, moves)) return;
+        for (int i = 0; i < moves.size(); i++) {
+            int[] m = moves.get(i);
+            for (int k = 0; k < i; k++) if (moves.get(k)[1] == m[1]) points += m[2] * 2;
+        }
         cells = next;
+        advised = -1;
         slides = moves.toArray(new int[0][]);
         add();
         animate(160);
-        for (int v : cells) {
-            if (v >= goal()) {
-                win();
-                return;
-            }
-        }
-        for (int i = 0; i < 16; i++) {
-            if (cells[i] == 0 || i % 4 < 3 && cells[i] == cells[i + 1] || i < 12 && cells[i] == cells[i + 4]) return;
-        }
+        for (int d = 0; d < 4; d++) if (slide(d, new int[n * n], new ArrayList<>())) return;
         over = true;
     }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int most = -1;
+        for (int d = 0; d < 4; d++) {
+            int[] next = new int[n * n];
+            if (!slide(d, next, new ArrayList<>())) continue;
+            int free = 0;
+            for (int v : next) if (v == 0) free++;
+            free = free * 4 + (d < 2 ? 1 : 0);
+            if (free > most) {
+                most = free;
+                advised = d;
+            }
+        }
+        return most >= 0;
+    }
+
+    private transient int advised = -1;
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
         float dx = x2 - x1, dy = y2 - y1;
@@ -80,9 +111,9 @@ final class Twenty extends Game {
 
     int score() { return points; }
 
-    String status() { return (won ? "Goal reached! " : over ? "No moves. " : "Make " + goal() + " · ") + "Score " + points; }
+    String status() { return (over ? "No moves. " : advised >= 0 ? "Try swiping " + new String[]{"right", "down", "left", "up"}[advised] + " · " : "") + "Score " + points; }
 
-    String help() { return "Swipe to slide all tiles. Equal tiles merge into their sum. Reach the goal tile before the board fills up."; }
+    String help() { return "Swipe to slide all tiles. Equal tiles merge into their sum. Score as high as you can before the board fills up."; }
 
     private void tile(Pen p, float x, float y, float s, int v) {
         int rank = Integer.numberOfTrailingZeros(v);
@@ -91,17 +122,17 @@ final class Twenty extends Game {
     }
 
     void draw(Pen p, float w, float h) {
-        Grid g = new Grid(w, h, 4, 4);
+        Grid g = new Grid(w, h, n, n);
         float s = g.cell;
-        for (int i = 0; i < 16; i++) p.rect(g.x(i % 4) + 4, g.y(i / 4) + 4, s - 8, s - 8, s * .12f, p.surface());
+        for (int i = 0; i < n * n; i++) p.rect(g.x(i % n) + 4, g.y(i / n) + 4, s - 8, s - 8, s * .12f, cells[i] < 0 ? p.muted() : p.surface());
         if (t < 1 && slides != null) {
             for (int[] m : slides) {
-                float x = g.x(m[0] % 4) + (g.x(m[1] % 4) - g.x(m[0] % 4)) * ease();
-                float y = g.y(m[0] / 4) + (g.y(m[1] / 4) - g.y(m[0] / 4)) * ease();
+                float x = g.x(m[0] % n) + (g.x(m[1] % n) - g.x(m[0] % n)) * ease();
+                float y = g.y(m[0] / n) + (g.y(m[1] / n) - g.y(m[0] / n)) * ease();
                 tile(p, x, y, s, m[2]);
             }
             return;
         }
-        for (int i = 0; i < 16; i++) if (cells[i] != 0) tile(p, g.x(i % 4), g.y(i / 4), s, cells[i]);
+        for (int i = 0; i < n * n; i++) if (cells[i] > 0) tile(p, g.x(i % n), g.y(i / n), s, cells[i]);
     }
 }
