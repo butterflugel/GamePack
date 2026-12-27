@@ -2,14 +2,14 @@ package com.butterflugel.gamepack;
 
 final class Match extends Game {
     final int[] cells = new int[64];
-    transient int selected = -1;
+    transient int selected = -1, other = -1;
     transient java.util.ArrayList<int[][]> frames;
     int timeLeft, points;
 
-    void reset() { selected = -1; }
+    void reset() { selected = other = -1; }
 
     void start() {
-        timeLeft = new int[]{75000, 60000, 50000}[level];
+        timeLeft = new int[]{60000, 50000, 40000}[level];
         fill();
     }
 
@@ -78,6 +78,7 @@ final class Match extends Game {
 
     private void trade(int a, int b) {
         if (over || Math.abs(a / 8 - b / 8) + Math.abs(a % 8 - b % 8) != 1) return;
+        other = -1;
         frames = new java.util.ArrayList<>();
         boolean good = works(a, b);
         exchange(a, b);
@@ -125,11 +126,24 @@ final class Match extends Game {
             frames.add(fall);
         }
         animate(170 * frames.size());
-        if (points >= target()) win();
-        else if (!possible()) fill();
+        if (!possible()) fill();
     }
 
-    private int target() { return new int[]{1500, 2000, 2800}[level] + Math.min(stage - 1, 20) * 100; }
+    boolean endless() { return true; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = 0; i < 64; i++) {
+            for (int b : new int[]{i % 8 < 7 ? i + 1 : -1, i < 56 ? i + 8 : -1}) {
+                if (b < 0 || !works(i, b)) continue;
+                selected = i;
+                other = b;
+                return true;
+            }
+        }
+        return false;
+    }
 
     void tap(float x, float y, float w, float h) {
         int at = new Grid(w, h - 20, 8, 8).at(x, y);
@@ -154,9 +168,9 @@ final class Match extends Game {
 
     int score() { return points; }
 
-    String status() { return (won ? "You win! " : over ? "Time is up. " : "") + "Score " + points + " / " + target() + " · " + (timeLeft + 999) / 1000 + "s"; }
+    String status() { return (over ? "Time is up. " : "") + "Score " + points + " · " + (timeLeft + 999) / 1000 + "s"; }
 
-    String help() { return "Swap two neighbors to make a line of three or a 2×2 square. Reach the target score before time runs out. Matches add time, but less as your score climbs. Chains score more."; }
+    String help() { return "Swap two neighbors to make a line of three or a 2×2 square. Score as much as you can before time runs out. Matches add time, but less as your score climbs. Chains score more."; }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h - 20, 8, 8);
@@ -168,7 +182,7 @@ final class Match extends Game {
             u = at - (int) at;
         }
         for (int i = 0; i < 64; i++) {
-            p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .12f, i == selected ? p.line() : p.surface());
+            p.rect(g.x(i % 8) + 1, g.y(i / 8) + 1, s - 2, s - 2, s * .12f, i == selected || i == other ? p.line() : p.surface());
         }
         p.rect(g.x(0), g.y(8) + 4, s * 8 * Math.min(1, timeLeft / 90000f), 10, 5, timeLeft < 10000 ? p.danger() : p.accent());
         for (int i = 0; i < 64; i++) {
