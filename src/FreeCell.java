@@ -11,7 +11,10 @@ final class FreeCell extends Game {
     private transient boolean pressed, dragging;
     private transient float startX, startY, dragX, dragY;
 
+    private transient int tip = -1;
+
     void reset() {
+        tip = -1;
         clear();
         pressed = dragging = false;
     }
@@ -113,10 +116,7 @@ final class FreeCell extends Game {
         ArrayList<Integer> to = piles.get(column);
         List<Integer> moving = fromCell >= 0 ? Collections.singletonList(card)
                 : new ArrayList<>(piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()));
-        int cellsFree = 0, empty = 0;
-        for (int i = 0; i < slots; i++) if (cells[i] < 0) cellsFree++;
-        for (int i = 0; i < 8; i++) if (i != column && piles.get(i).isEmpty()) empty++;
-        if (!to.isEmpty() && !stacks(card, to.get(to.size() - 1)) || moving.size() > (cellsFree + 1) << empty) return false;
+        if (!to.isEmpty() && !stacks(card, to.get(to.size() - 1))) return false;
         if (fromCell >= 0) cells[fromCell] = -1;
         else piles.get(fromPile).subList(fromCard, piles.get(fromPile).size()).clear();
         to.addAll(moving);
@@ -125,6 +125,7 @@ final class FreeCell extends Game {
     }
 
     private void settle() {
+        tip = -1;
         from = shown == null ? null : new HashMap<>(shown);
         animate(220);
     }
@@ -221,7 +222,7 @@ final class FreeCell extends Game {
 
     String status() { return won ? "Solved!" : "Build each suit from Ace to King"; }
 
-    String help() { return "Stack cards downward in alternating colors. Free cells (top left) hold one card each. Drag cards, or tap a card and then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
+    String help() { return "Stack cards downward in alternating colors; any ordered run moves together. Free cells (top left) hold one card each. Drag cards, or tap a card and then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
 
     private void card(Pen p, List<float[]> front, int card, float x, float y, boolean chosen, boolean held) {
         float[] was = from == null ? null : from.get(card);
@@ -242,6 +243,43 @@ final class FreeCell extends Game {
     }
 
     private transient float cardWidth;
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = 0; i < 8; i++) {
+            if (piles.get(i).isEmpty()) continue;
+            int card = piles.get(i).get(piles.get(i).size() - 1);
+            if (card % 13 == home[card / 13]) return show(card);
+        }
+        for (int i = 0; i < 8 + slots; i++) {
+            int index = 0, card;
+            if (i < 8) {
+                List<Integer> pile = piles.get(i);
+                if (pile.isEmpty()) continue;
+                index = pile.size() - 1;
+                while (index > 0 && stacks(pile.get(index), pile.get(index - 1))) index--;
+                card = pile.get(index);
+                if (index > 0 && stacks(card, pile.get(index - 1))) continue;
+            } else card = cells[i - 8];
+            if (card < 0) continue;
+            for (int to = 0; to < 8; to++) {
+                List<Integer> pile = piles.get(to);
+                if (to != i && !pile.isEmpty() && stacks(card, pile.get(pile.size() - 1))) return show(card);
+            }
+            if (i < 8 && index > 0) for (int to = 0; to < 8; to++) if (piles.get(to).isEmpty()) return show(card);
+        }
+        for (int i = 0; i < slots; i++) {
+            if (cells[i] >= 0) continue;
+            for (List<Integer> pile : piles) if (!pile.isEmpty()) return show(pile.get(pile.size() - 1));
+        }
+        return false;
+    }
+
+    private boolean show(int card) {
+        tip = card;
+        return true;
+    }
 
     void draw(Pen p, float w, float h) {
         float[] s = size(w, h);
@@ -272,6 +310,8 @@ final class FreeCell extends Game {
                 card(p, front, pile.get(k), x, ch * 1.2f + k * step(pile.size(), ch, h), held, held);
             }
         }
+        float[] mark = tip < 0 ? null : shown.get(tip);
+        if (mark != null) p.frame(mark[0], mark[1], cw, ch, cw * .12f, 7, 0xFFF08C00);
         for (float[] c : front) Cards.draw(p, (int) c[0], c[1], c[2], cw, ch, c[3] == 1);
     }
 }
