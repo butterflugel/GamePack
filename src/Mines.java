@@ -100,6 +100,20 @@ final class Mines extends Game {
 
     String help() { return "Open every square without a mine. A number counts the mines touching that square. Long-press to do the opposite of the selected tool. Hitting three mines loses the level."; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        if (!placed) return false;
+        for (int i = 0; i < mine.length; i++) {
+            if (open[i] || mine[i]) continue;
+            flag[i] = false;
+            reveal(i);
+            if (opened == mine.length - count) win();
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, cols, rows);
         float s = g.cell;
