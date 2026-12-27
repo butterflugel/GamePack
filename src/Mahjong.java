@@ -58,12 +58,14 @@ final class Mahjong extends Game {
         for (int attempt = 0; attempt < 200; attempt++) {
             boolean[] gone = gone();
             int[] face = new int[tiles.size()];
+            route.clear();
             int used = 0;
             while (used < pairs.size()) {
                 List<Integer> open = new ArrayList<>();
                 for (int i = 0; i < tiles.size(); i++) if (free(i, gone)) open.add(i);
                 if (open.size() < 2) break;
                 Collections.shuffle(open, random);
+                route.add(new int[]{open.get(0), open.get(1)});
                 for (int k = 0; k < 2; k++) {
                     face[open.get(k)] = pairs.get(used);
                     gone[open.get(k)] = true;
@@ -90,6 +92,7 @@ final class Mahjong extends Game {
     }
 
     transient int popA = -1, popB = -1;
+    ArrayList<int[]> route = new ArrayList<>();
 
     void remove(int a, int b) {
         popA = a;
