@@ -5,14 +5,15 @@ import java.util.*;
 final class Chess extends Game {
     int[] board = new int[64];
     int side = 1, castle = 15, passant = -1, quiet, lastFrom = -1, lastTo = -1;
-    transient int selected = -1;
+    transient int selected = -1, adviceFrom = -1, adviceTo = -1;
+    private transient long deadline;
     String result = "";
     ArrayList<String> seen = new ArrayList<>();
     private static final int[] VALUE = {0, 100, 320, 330, 500, 900, 0};
     private static final int[][] KNIGHT = {{1, 2}, {2, 1}, {2, -1}, {1, -2}, {-1, -2}, {-2, -1}, {-2, 1}, {-1, 2}};
     private static final int[][] KING = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 
-    void reset() { selected = -1; }
+    void reset() { selected = adviceFrom = adviceTo = -1; }
 
     void start() {
         int[] back = {4, 2, 3, 5, 6, 3, 2, 4};
@@ -165,6 +166,7 @@ final class Chess extends Game {
     }
 
     private int search(int depth, int alpha, int beta, int extra) {
+        if (System.currentTimeMillis() > deadline) return evaluate();
         List<int[]> moves = legal();
         if (moves.isEmpty()) return inCheck(side) ? -100000 - depth : 0;
         if (quiet >= 100) return 0;
@@ -187,26 +189,52 @@ final class Chess extends Game {
 
     boolean thinking() { return !over && side == -1; }
 
-    void think() {
+    private int[] choose(int depth, long budget, boolean careless) {
         List<int[]> moves = legal();
+        if (moves.isEmpty()) return null;
         Collections.shuffle(moves, random);
         sort(moves);
-        int[] best = null;
-        int top = -1000000;
-        for (int[] m : moves) {
-            int[] u = make(m);
-            int value = -search(level, -1000000, level == 0 ? 1000000 : -top + 1, 4);
-            unmake(u);
-            if (level == 0) value += random.nextInt(160);
-            if (value > top) {
-                top = value;
-                best = m;
+        int[] best = moves.get(0);
+        deadline = System.currentTimeMillis() + budget;
+        for (int d = 0; d <= depth; d++) {
+            int[] found = null;
+            int top = -1000000;
+            for (int[] m : moves) {
+                int[] u = make(m);
+                int value = -search(d, -1000000, careless ? 1000000 : -top + 1, 3);
+                unmake(u);
+                if (careless) value += random.nextInt(160);
+                if (d > 0 && System.currentTimeMillis() > deadline) return best;
+                if (value > top) {
+                    top = value;
+                    found = m;
+                }
             }
+            best = found;
+            moves.remove(found);
+            moves.add(0, found);
         }
+        return best;
+    }
+
+    void think() {
+        int[] best = choose(level, new int[]{300, 700, 1400}[level], level == 0);
         if (best != null) play(best);
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        if (side != 1) return false;
+        int[] best = choose(2, 500, false);
+        if (best == null) return false;
+        adviceFrom = best[0];
+        adviceTo = best[1];
+        return true;
+    }
+
     private void play(int[] m) {
+        adviceFrom = adviceTo = -1;
         lastFrom = m[0];
         lastTo = m[1];
         animate(260);
@@ -261,6 +289,7 @@ final class Chess extends Game {
             float x = g.x(i % 8), y = g.y(i / 8);
             int color = (i / 8 + i % 8) % 2 == 0 ? 0xFFD9DEE8 : 0xFF6F86A6;
             if (i == lastFrom || i == lastTo) color = 0xFFCBB86A;
+            if (i == adviceFrom || i == adviceTo) color = 0xFFF08C00;
             if (i == selected) color = 0xFF1098AD;
             p.rect(x, y, s, s, 0, color);
             if (targets.contains(i)) p.circle(x + s / 2, y + s / 2, s * .14f, 0x99108A5A);
