@@ -16,7 +16,7 @@ final class Tetris extends Game {
         spawn();
     }
 
-    private int goal() { return new int[]{8, 12, 16}[level]; }
+    boolean endless() { return true; }
 
     private void spawn() {
         kind = next;
@@ -82,19 +82,18 @@ final class Tetris extends Game {
             animate(280);
         }
         points += new int[]{0, 100, 300, 500, 800}[cleared];
-        if (lines >= goal()) win();
-        else spawn();
+        spawn();
     }
 
-    int tickMillis() { return Math.max(100, -(stage - 1) * 20 + new int[]{700, 450, 280}[level] - lines * 8); }
+    int tickMillis() { return Math.max(100, -lines * 2 + new int[]{700, 450, 280}[level] - lines * 8); }
 
     void tick() {
         if (!over && !shift(0, 1)) lock();
     }
 
-    String[] actions() { return new String[]{"Left", "Rotate", "Right", "Drop"}; }
+    String[] actions() { return new String[]{"Left", "Right", "Drop"}; }
 
-    String[] icons() { return new String[]{"left", "rotateRight", "right", "drop"}; }
+    String[] icons() { return new String[]{"left", "right", "drop"}; }
 
     boolean realtime() { return true; }
 
@@ -103,27 +102,26 @@ final class Tetris extends Game {
     void action(int a) {
         if (over) return;
         if (a == 0) shift(-1, 0);
-        if (a == 1) rotate();
-        if (a == 2) shift(1, 0);
-        if (a == 3) {
+        if (a == 1) shift(1, 0);
+        if (a == 2) {
             while (shift(0, 1)) points += 2;
             lock();
         }
     }
 
-    void tap(float x, float y, float w, float h) { action(1); }
+    void tap(float x, float y, float w, float h) { if (!over) rotate(); }
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
         float dx = x2 - x1, dy = y2 - y1;
-        if (Math.abs(dx) > Math.abs(dy)) action(dx > 0 ? 2 : 0);
-        else if (dy > 0) action(3);
+        if (Math.abs(dx) > Math.abs(dy)) action(dx > 0 ? 1 : 0);
+        else if (dy > 0) action(2);
     }
 
     boolean undoable() { return false; }
 
     int score() { return points; }
 
-    String status() { return (won ? "Level clear! " : over ? "Game over · " : "") + "Score " + points + " · Lines " + lines + " / " + goal(); }
+    String status() { return (over ? "Game over · " : "") + "Score " + points + " · Lines " + lines; }
 
     String help() { return "Move and rotate the falling pieces to complete full rows. Tap the board to rotate, swipe sideways to move and swipe down to drop."; }
 
