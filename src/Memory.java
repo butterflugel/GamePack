@@ -7,8 +7,8 @@ final class Memory extends Game {
     transient int flipping = -1;
 
     void start() {
-        cols = new int[]{4, 4, 6}[level];
-        rows = new int[]{4, 5, 6}[level];
+        cols = new int[]{4, 5, 6}[level];
+        rows = new int[]{4, 6, 8}[level];
         face = new int[cols * rows];
         found = new boolean[cols * rows];
         for (int i = 0; i < face.length; i++) face[i] = i / 2;
@@ -49,10 +49,13 @@ final class Memory extends Game {
         } else {
             second = at;
             wait = 9;
+            if (turns >= limit()) over = true;
         }
     }
 
-    String status() { return won ? "All pairs found!" : "Turns " + turns; }
+    private int limit() { return face.length * new int[]{6, 5, 4}[level] / 4; }
+
+    String status() { return won ? "All pairs found!" : over ? "Out of turns" : "Turns left " + (limit() - turns); }
 
     String help() { return "Turn over two cards at a time and find every matching pair."; }
 
@@ -71,8 +74,9 @@ final class Memory extends Game {
             p.frame(x, y, wide, s - 8, s * .14f, 2, found[i] ? p.muted() : p.line());
             if (up && squash > .6f) {
                 int kind = face[i];
-                Shapes.draw(p, kind % 10, x + wide / 2, y + (s - 8) / 2, s * .24f);
-                if (kind >= 10) p.circle(x + wide / 2, y + (s - 8) / 2, s * .07f, p.text());
+                Shapes.draw(p, kind % 10, PALETTE[kind % 10], x + wide / 2, y + (s - 8) / 2, s * .24f);
+                if (kind >= 20) p.frame(x + 8, y + 8, wide - 16, s - 24, s * .1f, 4, p.accent());
+                if (kind >= 10 && kind < 20) p.circle(x + wide / 2, y + (s - 8) / 2, s * .07f, p.text());
             }
         }
     }
