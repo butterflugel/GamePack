@@ -110,7 +110,13 @@ final class Invaders extends Game {
         for (float[] b : bombs) p.circle(x + u * b[0], y + u * b[1], u * 1.2f, 0xFFFF6B6B);
         if (safe % 12 < 6) {
             float sx = x + u * ship, sy = y + u * 129;
-            p.poly(0xFF22D3EE, sx, sy - u * 5, sx + u * 5, sy + u * 3, sx - u * 5, sy + u * 3);
+            p.poly(0xFFFF922B, sx - u * 1.3f, sy + u * 3, sx + u * 1.3f, sy + u * 3, sx, sy + u * (shots.size() % 2 == 0 ? 6.5f : 5.5f));
+            p.poly(0xFF1098AD, sx - u * 1.5f, sy - u, sx - u * 6, sy + u * 2, sx - u * 6, sy + u * 3.5f, sx - u * 1.5f, sy + u * 2.5f);
+            p.poly(0xFF1098AD, sx + u * 1.5f, sy - u, sx + u * 6, sy + u * 2, sx + u * 6, sy + u * 3.5f, sx + u * 1.5f, sy + u * 2.5f);
+            p.poly(0xFFDEE2E6, sx, sy - u * 6, sx + u * 1.4f, sy - u * 3.8f, sx + u * 2.2f, sy + u * 3, sx - u * 2.2f, sy + u * 3, sx - u * 1.4f, sy - u * 3.8f);
+            p.circle(sx, sy - u * 1.6f, u, 0xFF22D3EE);
+            p.rect(sx - u * 6, sy - u * .5f, u * .8f, u * 2.8f, u * .3f, 0xFFFF6B6B);
+            p.rect(sx + u * 5.2f, sy - u * .5f, u * .8f, u * 2.8f, u * .3f, 0xFFFF6B6B);
         }
     }
 }
