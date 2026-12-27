@@ -59,7 +59,7 @@ final class FreeCell extends Game {
 
     private float[] size(float w, float h) {
         float cw = Math.min(w / 8, h / 6.5f);
-        return new float[]{cw, cw * 1.45f, (w - cw * 8) / 2};
+        return new float[]{cw, cw * 1.55f, (w - cw * 8) / 2};
     }
 
     private float step(int count, float ch, float h) {
@@ -132,6 +132,7 @@ final class FreeCell extends Game {
     void tap(float x, float y, float w, float h) {
         float[] s = size(w, h);
         int column = column(x, w, h);
+        if (column < 0) clear();
         if (over || column < 0) return;
         settle();
         if (y < s[1]) {
@@ -237,7 +238,7 @@ final class FreeCell extends Game {
         shown.put(card, new float[]{x, y});
         float[] item = {card, x, y, chosen ? 1 : 0};
         if (travelling) front.add(item);
-        else Cards.draw(p, card, x, y, cardWidth, cardWidth * 1.45f, chosen);
+        else Cards.draw(p, card, x, y, cardWidth, cardWidth * 1.55f, chosen);
     }
 
     private transient float cardWidth;
