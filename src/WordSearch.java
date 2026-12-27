@@ -13,8 +13,10 @@ final class WordSearch extends Game {
     transient int anchor = -1, end = -1;
     private transient boolean dragging;
 
+    private transient int advised = -1;
+
     void reset() {
-        anchor = end = -1;
+        anchor = end = advised = -1;
         dragging = false;
     }
 
@@ -87,12 +89,19 @@ final class WordSearch extends Game {
 
     void move(float x, float y, float w, float h) {
         int at = grid(w, h).at(x, y);
-        if (over || at < 0) return;
+        if (over || !dragging && at < 0) return;
         if (!dragging) {
             dragging = true;
             anchor = at;
         }
-        end = at;
+        Grid g = grid(w, h);
+        float dx = (x - g.x(anchor % n)) / g.cell - .5f, dy = (y - g.y(anchor / n)) / g.cell - .5f;
+        double angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        int sx = (int) Math.round(Math.cos(angle)), sy = (int) Math.round(Math.sin(angle));
+        int length = Math.round((dx * sx + dy * sy) / (sx * sx + sy * sy));
+        while (length > 0 && (anchor % n + sx * length < 0 || anchor % n + sx * length >= n
+                || anchor / n + sy * length < 0 || anchor / n + sy * length >= n)) length--;
+        end = anchor + Math.max(0, length) * (sy * n + sx);
     }
 
     void swipe(float x1, float y1, float x2, float y2, float w, float h) {
@@ -126,12 +135,24 @@ final class WordSearch extends Game {
         p.line(g.x(a % n) + s / 2, g.y(a / n) + s / 2, g.x(b % n) + s / 2, g.y(b / n) + s / 2, s * .72f, color);
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = 0; i < words.size(); i++) {
+            if (found.contains(i)) continue;
+            advised = places.get(i)[0];
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = grid(w, h);
         float s = g.cell;
         p.rect(g.x(0), g.y(0), s * n, s * n, s * .2f, p.surface());
         for (int i : found) stripe(p, g, places.get(i)[0], places.get(i)[1], (PALETTE[i % PALETTE.length] & 0x00FFFFFF) | 0x70000000);
         if (anchor >= 0) stripe(p, g, anchor, end >= 0 && !line(anchor, end).isEmpty() ? end : anchor, (p.accent() & 0x00FFFFFF) | 0x80000000);
+        if (advised >= 0) p.circle(g.x(advised % n) + s / 2, g.y(advised / n) + s / 2, s * .45f, 0xAAF08C00);
         for (int i = 0; i < n * n; i++) p.write("" + letters[i], g.x(i % n) + s / 2, g.y(i / n) + s / 2, s * .55f, p.text());
         float size = Math.min(w / 24, h * .032f), top = h * .77f;
         for (int i = 0; i < words.size(); i++) {
