@@ -66,6 +66,17 @@ final class Fill extends Game {
 
     String help() { return "Start at the dot and draw one path through every open block, finishing on the ring. Drag or tap neighbors. Tap an earlier block to go back."; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int good = 0;
+        while (good < path.size() && path.get(good).equals(answer.get(good))) good++;
+        path.subList(Math.max(1, good), path.size()).clear();
+        for (int k = 0; k < 3 && path.size() < answer.size(); k++) path.add(answer.get(path.size()));
+        if (path.size() == answer.size()) win();
+        return true;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
         float s = g.cell;
