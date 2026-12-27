@@ -6,6 +6,9 @@ final class Reversi extends Game {
     int n, side = 1;
     int[] board;
     private transient ArrayList<Integer> turned;
+    private transient int advised = -1;
+
+    void reset() { advised = -1; }
 
     void start() {
         n = level == 0 ? 6 : 8;
@@ -75,6 +78,7 @@ final class Reversi extends Game {
     }
 
     private void play(int at) {
+        advised = -1;
         turned = new ArrayList<>(flips(board, at, side));
         board = apply(board, at, side);
         animate(350);
@@ -115,11 +119,26 @@ final class Reversi extends Game {
     }
 
     String status() {
-        String score = " · You " + count(1) + " · CPU " + count(-1);
+        String score = " · You (black) " + count(1) + " · CPU " + count(-1);
         return (won ? "You win!" : over ? count(1) == count(-1) ? "Draw" : "You lose" : side == 1 ? "Your move" : "Thinking…") + score;
     }
 
     String help() { return "You play black. Place a disc so it traps white discs in a line; they turn black. Most discs when nobody can move wins."; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        if (side != 1) return false;
+        int top = -10000000;
+        for (int m : options(board, 1)) {
+            int v = -search(apply(board, m, 1), -1, 2, -10000000, 10000000);
+            if (v > top) {
+                top = v;
+                advised = m;
+            }
+        }
+        return advised >= 0;
+    }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
@@ -131,6 +150,7 @@ final class Reversi extends Game {
         }
         for (int i = 0; i < n * n; i++) {
             float x = g.x(i % n) + s / 2, y = g.y(i / n) + s / 2;
+            if (i == advised) p.circle(x, y, s * .28f, 0xCCF08C00);
             if (board[i] == 0) {
                 if (side == 1 && !over && !flips(board, i, 1).isEmpty()) p.circle(x, y, s * .1f, 0x66000000);
                 continue;
