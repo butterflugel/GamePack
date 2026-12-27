@@ -11,7 +11,7 @@ final class Hanoi extends Game {
     void reset() { selected = source = target = -1; }
 
     void start() {
-        disks = Math.min(8, 3 + level + (stage - 1) / 2);
+        disks = Math.min(9, new int[]{3, 5, 7}[level] + (stage - 1) / 3);
         for (int i = 0; i < 3; i++) pegs.add(new ArrayList<>());
         for (int d = disks; d > 0; d--) pegs.get(0).add(d);
     }
@@ -52,7 +52,7 @@ final class Hanoi extends Game {
     String help() { return "Move the whole stack to the right peg, one disk at a time. A larger disk can never rest on a smaller one. Tap two pegs, or drag from one to another."; }
 
     void draw(Pen p, float w, float h) {
-        float lane = w / 3, tall = Math.min(h * .07f, lane * .24f), floor = h * .72f, rise = tall * (disks + 1.5f);
+        float lane = w / 3, tall = Math.min(h * .065f, lane * .3f), floor = h * .8f, rise = tall * (disks + 1.5f);
         p.rect(8, floor, w - 16, tall * .4f, tall * .2f, p.muted());
         for (int i = 0; i < 3; i++) {
             p.rect(i * lane + lane / 2 - 5, floor - rise, 10, rise, 5, i == selected ? p.accent() : p.line());
@@ -75,7 +75,7 @@ final class Hanoi extends Game {
                     } else y = lift + (y - lift) * Math.min(1, (t - .66f) * 3);
                 }
                 float wide = lane * (.28f + .66f * disk / disks);
-                p.rect(x - wide / 2, y + 1, wide, tall - 2, tall * .45f, PALETTE[disk - 1]);
+                p.rect(x - wide / 2, y + 1, wide, tall - 2, tall * .45f, PALETTE[(disk - 1) % 10]);
             }
         }
     }
