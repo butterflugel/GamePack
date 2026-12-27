@@ -36,6 +36,50 @@ final class Glyphs {
                     p.write("" + (i + 1), x + s * 1.65f, y + s * 1.65f, s * 2.2f, p.text());
                 }
                 break;
+            case "lights":
+                for (int i = 0; i < 4; i++) p.rect(s * (1.6f + i % 2 * 3.6f), s * (1.6f + i / 2 * 3.6f), s * 3.2f, s * 3.2f, s * .7f, i == 2 ? p.line() : 0xFFFFD43B);
+                break;
+            case "kakuro":
+                p.rect(s * 1.8f, s * 1.8f, s * 6.4f, s * 6.4f, s * .6f, p.surface());
+                p.line(s * 1.8f, s * 1.8f, s * 8.2f, s * 8.2f, s * .3f, p.muted());
+                p.write("16", s * 6.2f, s * 3.8f, s * 2.4f, p.text());
+                p.write("7", s * 3.6f, s * 6.4f, s * 2.4f, p.text());
+                break;
+            case "hashi":
+                p.line(s * 2.5f, s * 3, s * 7.5f, s * 3, s * .5f, p.text());
+                p.line(s * 7.5f, s * 3, s * 7.5f, s * 7.5f, s * .5f, p.text());
+                p.circle(s * 2.5f, s * 3, s * 1.4f, p.accent());
+                p.circle(s * 7.5f, s * 3, s * 1.4f, p.accent());
+                p.circle(s * 7.5f, s * 7.5f, s * 1.4f, p.accent());
+                break;
+            case "shikaku":
+                p.frame(s * 1.6f, s * 1.6f, s * 4, s * 6.8f, s * .5f, s * .4f, c[1]);
+                p.frame(s * 6, s * 1.6f, s * 2.4f, s * 3, s * .5f, s * .4f, c[2]);
+                p.frame(s * 6, s * 5, s * 2.4f, s * 3.4f, s * .5f, s * .4f, c[3]);
+                p.write("6", s * 3.6f, s * 5, s * 3, p.text());
+                break;
+            case "pong":
+                p.rect(s * 2.5f, s * 1.6f, s * 4, s * .9f, s * .4f, p.danger());
+                p.rect(s * 3.5f, s * 7.6f, s * 4, s * .9f, s * .4f, p.accent());
+                p.circle(s * 5.6f, s * 4.8f, s * .9f, p.text());
+                break;
+            case "flappy":
+                p.rect(s * 6.8f, s, s * 1.8f, s * 2.8f, s * .3f, c[2]);
+                p.rect(s * 6.8f, s * 6.6f, s * 1.8f, s * 2.4f, s * .3f, c[2]);
+                p.circle(s * 3.6f, s * 5, s * 1.8f, 0xFFFFD43B);
+                p.circle(s * 4.3f, s * 4.4f, s * .4f, 0xFF111111);
+                break;
+            case "tower":
+                for (int i = 0; i < 4; i++) p.rect(s * (1.8f + i % 2 * .6f + i * .2f), s * (7.2f - i * 1.6f), s * (6 - i * .5f), s * 1.4f, s * .3f, c[i]);
+                break;
+            case "reversi":
+                for (int i = 0; i < 4; i++) p.circle(s * (3.2f + i % 2 * 3.6f), s * (3.2f + i / 2 * 3.6f), s * 1.6f, i == 0 || i == 3 ? 0xFF15161A : 0xFFF8F9FA);
+                break;
+            case "traffic":
+                p.rect(s * 1.5f, s * 4, s * 4, s * 2, s * .6f, c[0]);
+                p.rect(s * 6.2f, s * 1.5f, s * 2, s * 5, s * .6f, c[1]);
+                p.rect(s * 2.5f, s * 6.8f, s * 5, s * 2, s * .6f, c[2]);
+                break;
             case "words":
                 p.line(s * 2.8f, s * 2.8f, s * 7.2f, s * 7.2f, s * 2.4f, (p.accent() & 0x00FFFFFF) | 0x80000000);
                 p.write("A", s * 2.8f, s * 2.8f, s * 3, p.text());
