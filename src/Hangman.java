@@ -35,6 +35,17 @@ final class Hangman extends Game {
 
     String help() { return "Guess the hidden word one letter at a time. The status line shows its category."; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (char c : word.toCharArray()) {
+            if ((guessed & 1 << (c - 'A')) != 0) continue;
+            action(c - 'A');
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         float s = Math.min(w, h * .7f) / 10, ox = w / 2 - s * 5, b = s * .25f;
         int c = p.text();
