@@ -3,10 +3,14 @@ package com.butterflugel.gamepack;
 final class Breakout extends Game {
     final boolean[] bricks = new boolean[48];
     float bx = 50, by = 126, vx, vy, paddle = 50;
-    int lives = 3, points, left = 48;
+    int lives = 3, points, left;
     boolean flying;
 
-    void start() { java.util.Arrays.fill(bricks, true); }
+    void start() {
+        int rows = 4 + level;
+        left = rows * 8;
+        java.util.Arrays.fill(bricks, 0, left, true);
+    }
 
     private float half() { return new float[]{12, 9, 7}[level]; }
 
