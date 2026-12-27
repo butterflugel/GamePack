@@ -10,6 +10,8 @@ final class Sudoku extends Game {
 
     void reset() { selected = -1; }
 
+    private transient int wrong = -1, wrongValue;
+
     void start() {
         List<Integer> digits = order(9), rows = lines(), cols = lines();
         for (int i = 0; i < 81; i++) {
@@ -17,7 +19,7 @@ final class Sudoku extends Game {
             solution[i] = digits.get((r * 3 + r / 3 + c) % 9) + 1;
         }
         cells = solution.clone();
-        int holes = new int[]{36, 45, 52}[level];
+        int holes = new int[]{34, 46, 54}[level];
         for (int i : order(81)) {
             if (holes == 0) break;
             int old = cells[i];
@@ -80,9 +82,11 @@ final class Sudoku extends Game {
         return placed < 9;
     }
 
-    String status() { return won ? "Solved!" : noting ? "Notes on" : "Pick a cell, then a number"; }
+    String status() { return won ? "Solved!" : over ? "Three mistakes" : hearts() + (noting ? " · Notes on" : " · Pick a cell, then a number"); }
 
-    String help() { return "Fill every row, column and 3×3 box with the digits 1 to 9 without repeats. Wrong digits show in red. Notes lets you pencil in candidates."; }
+    boolean undoable() { return false; }
+
+    String help() { return "Fill every row, column and 3×3 box with the digits 1 to 9 without repeats. Three wrong digits lose the level. Notes lets you pencil in candidates."; }
 
     String[] actions() { return new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "Erase", "Notes"}; }
 
@@ -99,15 +103,20 @@ final class Sudoku extends Game {
             notes[selected] = 0;
         } else if (noting) {
             if (cells[selected] == 0) notes[selected] ^= 1 << a;
-        } else {
+        } else if (solution[selected] == a + 1) {
             cells[selected] = a + 1;
             if (Arrays.equals(cells, solution)) win();
+        } else if (cells[selected] == 0) {
+            wrong = selected;
+            wrongValue = a + 1;
+            shake(selected);
+            strike();
         }
     }
 
     void tap(float x, float y, float w, float h) {
         int at = new Grid(w, h, 9, 9).at(x, y);
-        if (at >= 0) selected = at;
+        selected = at;
     }
 
     void draw(Pen p, float w, float h) {
@@ -125,7 +134,10 @@ final class Sudoku extends Game {
                 else if (peer) p.rect(x, y, s, s, 0, (p.accent() & 0x00FFFFFF) | 0x20000000);
             }
             p.frame(x, y, s, s, 0, 1, p.line());
-            if (cells[i] != 0) {
+            if (t < 1 && i == wrong) {
+                p.rect(x, y, s, s, 0, (p.danger() & 0x00FFFFFF) | 0x60000000);
+                p.write("" + wrongValue, x + s / 2 + wobble(i, s), y + s / 2, s * .6f, p.danger());
+            } else if (cells[i] != 0) {
                 int color = given[i] || cells[i] == solution[i] ? p.text() : p.danger();
                 p.write("" + cells[i], x + s / 2, y + s / 2, s * .6f, color);
             } else {
