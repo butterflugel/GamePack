@@ -8,7 +8,7 @@ final class Fill extends Game {
     boolean[] wall;
 
     void start() {
-        n = new int[]{5, 6, 7}[level];
+        n = new int[]{5, 7, 8}[level];
         ArrayList<Integer> route = new ArrayList<>(route(n, random, n * n * 40));
         int cut = 1 + level + random.nextInt(2), head = random.nextInt(cut + 1);
         answer = new ArrayList<>(route.subList(head, route.size() - (cut - head)));
