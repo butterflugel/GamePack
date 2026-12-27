@@ -19,9 +19,8 @@ final class Echo extends Game {
     private void replay() {
         showing = true;
         shown = 0;
-        clock = -8;
+        clock = -18;
         at = 0;
-        lit = -1;
     }
 
     boolean endless() { return true; }
@@ -40,7 +39,10 @@ final class Echo extends Game {
             return;
         }
         int on = new int[]{9, 7, 5}[level];
-        if (clock < 0) return;
+        if (clock < 0) {
+            if (clock >= -10) lit = -1;
+            return;
+        }
         if (clock == 0) {
             lit = sequence.get(shown);
             tone = lit;
