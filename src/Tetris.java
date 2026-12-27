@@ -9,8 +9,14 @@ final class Tetris extends Game {
 
     void start() {
         next = random.nextInt(7);
+        for (int r = 20 - level * 2; r < 20; r++) {
+            int hole = random.nextInt(10);
+            for (int c = 0; c < 10; c++) if (c != hole) board[r * 10 + c] = 1 + random.nextInt(7);
+        }
         spawn();
     }
+
+    private int goal() { return new int[]{8, 12, 16}[level]; }
 
     private void spawn() {
         kind = next;
@@ -76,7 +82,7 @@ final class Tetris extends Game {
             animate(280);
         }
         points += new int[]{0, 100, 300, 500, 800}[cleared];
-        if (lines >= 10) win();
+        if (lines >= goal()) win();
         else spawn();
     }
 
@@ -117,7 +123,7 @@ final class Tetris extends Game {
 
     int score() { return points; }
 
-    String status() { return (won ? "Level clear! " : over ? "Game over · " : "") + "Score " + points + " · Lines " + lines + " / 10"; }
+    String status() { return (won ? "Level clear! " : over ? "Game over · " : "") + "Score " + points + " · Lines " + lines + " / " + goal(); }
 
     String help() { return "Move and rotate the falling pieces to complete full rows. Tap the board to rotate, swipe sideways to move and swipe down to drop."; }
 
