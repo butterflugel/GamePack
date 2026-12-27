@@ -12,7 +12,7 @@ final class Sokoban extends Game {
     void reset() { wasPlayer = boxTo = -1; }
 
     void start() {
-        n = new int[]{7, 8, 9}[level];
+        n = new int[]{7, 8, 10}[level];
         int boxes = 2 + level;
         int best = -1;
         for (int attempt = 0; attempt < 60; attempt++) {
