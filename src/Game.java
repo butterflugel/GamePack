@@ -10,15 +10,18 @@ abstract class Game implements Serializable {
     static final String[] IDS = {"sudoku", "mines", "chess", "match", "mahjong", "freecell",
             "water", "breakout", "nonogram", "tetris", "fill", "pointers",
             "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "twenty", "sokoban", "hanoi", "slide", "words",
-            "lights", "kakuro", "hashi", "shikaku", "pong", "flappy", "tower", "reversi", "traffic"};
+            "lights", "kakuro", "hashi", "shikaku", "pong", "flappy", "tower", "reversi", "traffic",
+            "echo", "dots", "invaders", "pegs", "merge", "fruit", "bowling", "run", "count"};
     static final String[] NAMES = {"Sudoku", "Minesweeper", "Chess", "Match Three", "Mahjong", "FreeCell",
             "Water Sort", "Breakout", "Nonogram", "Tetris", "Block Fill", "Pointers",
             "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "2048", "Sokoban", "Tower of Hanoi", "Sliding Puzzle", "Word Search",
-            "Lights On", "Kakuro", "Bridges", "Shikaku", "Pong", "Flappy", "Stack Tower", "Reversi", "Traffic"};
+            "Lights On", "Kakuro", "Bridges", "Shikaku", "Pong", "Flappy", "Stack Tower", "Reversi", "Traffic",
+            "Color Memory", "Dots and Boxes", "Invaders", "Peg Drop", "Number Merge", "Fruit Merge", "Bowling", "Ball Run", "Quick Count"};
 
     final Random random = new Random();
-    int level, stage = 1, strikes;
+    int level, stage = 1, strikes, hints = 3;
     private transient int[] shaking;
+    transient int tone = -1;
     boolean over, won;
     transient float t = 1;
     private transient int duration;
@@ -59,7 +62,16 @@ abstract class Game implements Serializable {
             case "flappy": g = new Flappy(); break;
             case "tower": g = new Tower(); break;
             case "reversi": g = new Reversi(); break;
-            default: g = new Traffic();
+            case "traffic": g = new Traffic(); break;
+            case "echo": g = new Echo(); break;
+            case "dots": g = new Dots(); break;
+            case "invaders": g = new Invaders(); break;
+            case "pegs": g = new Pegs(); break;
+            case "merge": g = new Merge(); break;
+            case "fruit": g = new Fruit(); break;
+            case "bowling": g = new Bowling(); break;
+            case "run": g = new Run(); break;
+            default: g = new Count();
         }
         g.level = level;
         g.stage = stage;
@@ -73,6 +85,7 @@ abstract class Game implements Serializable {
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
         t = 1;
+        tone = -1;
         reset();
     }
 
@@ -111,6 +124,14 @@ abstract class Game implements Serializable {
 
     void release() {}
     void deselect() { reset(); }
+    boolean endless() { return false; }
+    boolean waiting() { return realtime(); }
+    boolean hintable() { return false; }
+    boolean hint() { return false; }
+
+    void useHint() {
+        if (hints > 0 && !over && hint()) hints--;
+    }
     boolean instant() { return false; }
 
     boolean strike() {
