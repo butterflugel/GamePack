@@ -11,9 +11,10 @@ final class Connect extends Game {
 
     void start() {
         n = new int[]{5, 7, 9}[level];
-        List<List<Integer>> parts;
-        do parts = split(Fill.route(n, random, n * 4));
-        while (parts == null);
+        List<List<Integer>> parts = null;
+        for (int attempt = 0; parts == null; attempt++) {
+            parts = split(Fill.route(n, random, n * n * 20), attempt < 1500 ? level : attempt < 3000 ? level / 2 : 0);
+        }
         for (List<Integer> part : parts) {
             answer.add(new ArrayList<>(part));
             paths.add(new ArrayList<>());
@@ -22,24 +23,33 @@ final class Connect extends Game {
 
     private boolean beside(int a, int b) { return Math.abs(a / n - b / n) + Math.abs(a % n - b % n) == 1; }
 
-    private List<List<Integer>> split(List<Integer> route) {
+    private int turns(List<Integer> part) {
+        int count = 0;
+        for (int i = 2; i < part.size(); i++) if (part.get(i) - part.get(i - 1) != part.get(i - 1) - part.get(i - 2)) count++;
+        return count;
+    }
+
+    private List<List<Integer>> split(List<Integer> route, int twist) {
         List<List<Integer>> parts = new ArrayList<>();
         List<Integer> part = new ArrayList<>();
-        int limit = 4 + random.nextInt(n);
+        int limit = 5 + random.nextInt(n + 1);
         for (int cell : route) {
             boolean touches = false;
             for (int i = 0; i < part.size() - 1; i++) touches |= beside(part.get(i), cell);
-            if (touches || part.size() >= limit && part.size() >= 3) {
+            if (touches || part.size() >= limit) {
                 if (part.size() < 3) return null;
                 parts.add(part);
                 part = new ArrayList<>();
-                limit = 4 + random.nextInt(n);
+                limit = 5 + random.nextInt(n + 1);
             }
             part.add(cell);
         }
         if (part.size() < 3) return null;
         parts.add(part);
-        return parts.size() <= PALETTE.length ? parts : null;
+        int bent = 0;
+        for (List<Integer> p : parts) if (turns(p) >= 2) bent++;
+        if (parts.size() > PALETTE.length || bent * 3 < parts.size() * twist) return null;
+        return parts;
     }
 
     private int endpoint(int cell) {
@@ -119,6 +129,29 @@ final class Connect extends Game {
     }
 
     String help() { return "Drag from a numbered dot to its twin. Paths cannot cross, and every square must be filled to finish."; }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = 0; i < paths.size(); i++) {
+            if (paths.get(i).equals(answer.get(i))) continue;
+            for (int cell : answer.get(i)) {
+                for (ArrayList<Integer> other : paths) {
+                    int k = other.indexOf(cell);
+                    if (k >= 0) other.subList(k, other.size()).clear();
+                }
+            }
+            paths.set(i, new ArrayList<>(answer.get(i)));
+            int covered = 0;
+            for (int k = 0; k < paths.size(); k++) {
+                if (!joined(k)) return true;
+                covered += paths.get(k).size();
+            }
+            if (covered == n * n) win();
+            return true;
+        }
+        return false;
+    }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
