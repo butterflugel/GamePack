@@ -10,40 +10,58 @@ final class Pointers extends Game {
     transient ArrayList<Integer> leaving;
     transient int leavingDir, blocked = -1;
 
-    void reset() { blocked = -1; }
+    private transient int advised = -1;
+
+    void reset() { blocked = advised = -1; }
 
     void start() {
         cols = new int[]{9, 11, 13}[level];
         rows = new int[]{12, 15, 18}[level];
         boolean[] used = new boolean[cols * rows];
-        for (int attempt = 0; attempt < cols * rows * 90; attempt++) {
-            int head = random.nextInt(cols * rows), dir = random.nextInt(4);
+        while (place(used, 4 + random.nextInt(6 + level * 3))) {}
+    }
+
+    private boolean place(boolean[] used, int want) {
+        List<int[]> options = new ArrayList<>();
+        for (int head = 0; head < cols * rows; head++) {
             if (used[head]) continue;
-            Set<Integer> ray = ray(head, dir);
-            boolean clear = true;
-            for (int c : ray) clear &= !used[c];
-            int neck = next(head, (dir + 2) % 4);
-            if (!clear || neck < 0 || used[neck]) continue;
-            ArrayList<Integer> body = new ArrayList<>(Arrays.asList(head, neck));
-            int want = 4 + random.nextInt(7 + level * 4);
-            int heading = (dir + 2) % 4;
-            while (body.size() < want) {
-                int tip = body.get(body.size() - 1), cell = -1;
-                int first = random.nextInt(100) < 55 ? heading : random.nextInt(4);
-                for (int k = 0; k < 5 && cell < 0; k++) {
-                    int way = k == 0 ? first : k - 1;
-                    int option = next(tip, way);
-                    if (option < 0 || used[option] || ray.contains(option) || body.contains(option)) continue;
-                    cell = option;
-                    heading = way;
-                }
-                if (cell < 0) break;
-                body.add(cell);
+            for (int dir = 0; dir < 4; dir++) {
+                int neck = next(head, (dir + 2) % 4);
+                if (neck < 0 || used[neck]) continue;
+                Set<Integer> ray = ray(head, dir);
+                boolean clear = true;
+                for (int c : ray) clear &= !used[c];
+                if (clear) options.add(new int[]{head, dir, neck, ray.size() * 4 + random.nextInt(9)});
             }
-            for (int c : body) used[c] = true;
-            arrows.add(body);
-            facing.add(dir);
         }
+        if (options.isEmpty()) return false;
+        options.sort((a, b) -> b[3] - a[3]);
+        int[] pick = options.get(random.nextInt(Math.max(1, options.size() / 5)));
+        Set<Integer> ray = ray(pick[0], pick[1]);
+        ArrayList<Integer> body = new ArrayList<>(Arrays.asList(pick[0], pick[2]));
+        while (body.size() < want) {
+            int tip = body.get(body.size() - 1), best = -1, score = 99;
+            for (int way = 0; way < 4; way++) {
+                int cell = next(tip, way);
+                if (cell < 0 || used[cell] || ray.contains(cell) || body.contains(cell)) continue;
+                int open = 0;
+                for (int d = 0; d < 4; d++) {
+                    int near = next(cell, d);
+                    if (near >= 0 && !used[near] && !body.contains(near)) open++;
+                }
+                int value = open * 2 + random.nextInt(3);
+                if (value < score) {
+                    score = value;
+                    best = cell;
+                }
+            }
+            if (best < 0) break;
+            body.add(best);
+        }
+        for (int c : body) used[c] = true;
+        arrows.add(body);
+        facing.add(pick[1]);
+        return true;
     }
 
     private int next(int cell, int dir) {
@@ -66,7 +84,7 @@ final class Pointers extends Game {
     void release(int i) {
         leaving = arrows.remove(i);
         leavingDir = facing.remove(i);
-        blocked = -1;
+        blocked = advised = -1;
         animate(420);
         if (arrows.isEmpty()) win();
     }
@@ -102,6 +120,17 @@ final class Pointers extends Game {
 
     private float cy(Grid g, int cell) { return g.y(cell / cols) + g.cell / 2; }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int i = arrows.size() - 1; i >= 0; i--) {
+            if (!free(i)) continue;
+            advised = i;
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, cols, rows);
         for (int i = 0; i < arrows.size(); i++) {
@@ -110,7 +139,7 @@ final class Pointers extends Game {
                 xs.add(cx(g, c) + wobble(i, g.cell));
                 ys.add(cy(g, c));
             }
-            arrow(p, g, xs, ys, facing.get(i), i == blocked ? p.danger() : p.text());
+            arrow(p, g, xs, ys, facing.get(i), i == blocked ? p.danger() : i == advised ? 0xFFF08C00 : p.text());
         }
         if (t < 1 && leaving != null) {
             float slide = ease() * (Math.max(cols, rows) + leaving.size()) * g.cell;
