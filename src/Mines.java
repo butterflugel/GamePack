@@ -9,9 +9,9 @@ final class Mines extends Game {
     private transient int deepest;
 
     void start() {
-        cols = new int[]{9, 9, 10}[level];
-        rows = new int[]{9, 12, 15}[level];
-        count = new int[]{10, 18, 30}[level];
+        cols = new int[]{9, 10, 12}[level];
+        rows = new int[]{10, 14, 18}[level];
+        count = new int[]{12, 25, 45}[level];
         mine = new boolean[cols * rows];
         open = new boolean[cols * rows];
         flag = new boolean[cols * rows];
@@ -47,7 +47,6 @@ final class Mines extends Game {
                 queue.add(j);
             }
         }
-        if (mine[start]) over = true;
         animate(160 + deepest * 55);
     }
 
@@ -69,8 +68,14 @@ final class Mines extends Game {
                 }
             }
         }
+        if (mine[i]) {
+            flag[i] = true;
+            shake(i);
+            strike();
+            return;
+        }
         reveal(i);
-        if (!over && opened == mine.length - count) win();
+        if (opened == mine.length - count) win();
     }
 
     void tap(float x, float y, float w, float h) { press(x, y, w, h, flagging); }
@@ -90,18 +95,18 @@ final class Mines extends Game {
     String status() {
         int flags = 0;
         for (boolean f : flag) if (f) flags++;
-        return won ? "Field cleared!" : over ? "Boom! Start a new game" : "Mines left: " + (count - flags);
+        return won ? "Field cleared!" : over ? "Three mines hit" : hearts() + " · Mines left " + (count - flags);
     }
 
-    String help() { return "Open every square without a mine. A number counts the mines touching that square. Long-press to do the opposite of the selected tool."; }
+    String help() { return "Open every square without a mine. A number counts the mines touching that square. Long-press to do the opposite of the selected tool. Hitting three mines loses the level."; }
 
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, cols, rows);
         float s = g.cell;
         for (int i = 0; i < mine.length; i++) {
-            float x = g.x(i % cols), y = g.y(i / cols);
+            float x = g.x(i % cols) + wobble(i, s), y = g.y(i / cols);
             p.rect(x + 1, y + 1, s - 2, s - 2, s * .15f, open[i] ? p.surface() : p.line());
-            if (over && mine[i]) p.circle(x + s / 2, y + s / 2, s * .25f, p.danger());
+            if (mine[i] && (over || flag[i] && strikes > 0 && wobble(i, s) != 0)) p.circle(x + s / 2, y + s / 2, s * .25f, p.danger());
             else if (flag[i]) p.poly(p.accent(), x + s * .3f, y + s * .2f, x + s * .75f, y + s * .4f, x + s * .3f, y + s * .6f);
             else if (open[i] && around(i) > 0) p.write("" + around(i), x + s / 2, y + s / 2, s * .55f, PALETTE[(around(i)) % 8]);
             if (t < 1 && depth != null && depth[i] > 0) {
