@@ -123,6 +123,7 @@ abstract class Game implements Serializable {
     float ease() { return 1 - (1 - t) * (1 - t); }
 
     void release() {}
+    void press(float x, float y, float w, float h) {}
     void deselect() { reset(); }
     boolean endless() { return false; }
     boolean waiting() { return realtime(); }
