@@ -8,56 +8,149 @@ final class Sokoban extends Game {
     private int firstPlayer;
     private boolean[] firstBox;
     private transient int wasPlayer = -1, boxTo = -1;
+    private transient int[] advice;
 
-    void reset() { wasPlayer = boxTo = -1; }
+    void reset() {
+        wasPlayer = boxTo = -1;
+        advice = null;
+    }
 
     void start() {
-        n = new int[]{7, 8, 10}[level];
-        int boxes = 2 + level;
-        int best = -1;
-        for (int attempt = 0; attempt < 60; attempt++) {
+        n = new int[]{7, 8, 9}[level];
+        int boxes = new int[]{2, 3, 3}[level], best = -1;
+        for (int attempt = 0; attempt < new int[]{8, 10, 12}[level]; attempt++) {
             boolean[] walls = new boolean[n * n], goals = new boolean[n * n];
             for (int i = 0; i < n * n; i++) {
-                walls[i] = i < n || i >= n * (n - 1) || i % n == 0 || i % n == n - 1 || random.nextInt(100) < 10;
+                walls[i] = i < n || i >= n * (n - 1) || i % n == 0 || i % n == n - 1 || random.nextInt(100) < new int[]{12, 18, 22}[level];
             }
+            wall = walls;
             List<Integer> floor = new ArrayList<>();
             for (int i = 0; i < n * n; i++) if (!walls[i]) floor.add(i);
             Collections.shuffle(floor, random);
-            boolean[] crates = new boolean[n * n];
-            for (int i = 0; i < boxes; i++) goals[floor.get(i)] = crates[floor.get(i)] = true;
-            int at = floor.get(boxes);
-            for (int pull = 0; pull < 500; pull++) {
-                int d = dirs()[random.nextInt(4)], back = at - d, crate = at + d;
-                if (walls[back] || crates[back]) continue;
-                if (crates[crate] && random.nextInt(100) < 70) {
-                    crates[crate] = false;
-                    crates[at] = true;
-                }
-                at = back;
+            if (floor.size() < boxes * 3) continue;
+            long target = 0;
+            for (int i = 0; i < boxes; i++) {
+                goals[floor.get(i)] = true;
+                target |= 1L << i * 7;
             }
-            int score = 0;
-            for (int i = 0; i < n * n; i++) {
-                if (!crates[i]) continue;
-                int near = n * 2;
-                for (int j = 0; j < n * n; j++) {
-                    if (goals[j]) near = Math.min(near, Math.abs(i / n - j / n) + Math.abs(i % n - j % n));
-                }
-                score += near;
+            int[] placed = new int[boxes];
+            for (int i = 0; i < boxes; i++) placed[i] = floor.get(i);
+            HashMap<Long, Integer> depth = new HashMap<>();
+            ArrayList<Long> queue = new ArrayList<>();
+            for (int cell : floor) {
+                boolean[] crates = new boolean[n * n];
+                for (int b : placed) crates[b] = true;
+                if (crates[cell]) continue;
+                long key = key(crates, cell);
+                if (depth.putIfAbsent(key, 0) == null) queue.add(key);
             }
-            if (score > best) {
-                best = score;
-                wall = walls;
-                goal = goals;
-                box = crates;
-                player = at;
+            for (int k = 0; k < queue.size() && queue.size() < 60000; k++) {
+                long state = queue.get(k);
+                boolean[] crates = crates(state);
+                boolean[] reach = reach(crates, (int) (state & 127));
+                for (int at = 0; at < n * n; at++) {
+                    if (!reach[at]) continue;
+                    for (int d : dirs()) {
+                        int back = at - d, crate = at + d;
+                        if (walls[back] || crates[back] || !crates[crate]) continue;
+                        boolean[] next = crates.clone();
+                        next[crate] = false;
+                        next[at] = true;
+                        long key = key(next, back);
+                        if (depth.putIfAbsent(key, depth.get(state) + 1) != null) continue;
+                        queue.add(key);
+                        int off = 0;
+                        for (int i = 0; i < n * n; i++) if (next[i] && !goals[i]) off++;
+                        int score = (depth.get(state) + 1) * 4 + off;
+                        if (off == boxes && score > best) {
+                            best = score;
+                            firstBox = next;
+                            firstPlayer = back;
+                            goal = goals;
+                            box = walls;
+                        }
+                    }
+                }
             }
         }
-        if (best <= 0) {
+        if (best < 0) {
             start();
             return;
         }
-        firstPlayer = player;
-        firstBox = box.clone();
+        wall = box;
+        box = firstBox.clone();
+        player = firstPlayer;
+    }
+
+    private boolean[] reach(boolean[] crates, int from) {
+        boolean[] seen = new boolean[n * n];
+        int[] queue = new int[n * n];
+        int head = 0, tail = 0;
+        queue[tail++] = from;
+        seen[from] = true;
+        while (head < tail) {
+            int at = queue[head++];
+            for (int d : dirs()) {
+                int to = at + d;
+                if (seen[to] || wall[to] || crates[to]) continue;
+                seen[to] = true;
+                queue[tail++] = to;
+            }
+        }
+        return seen;
+    }
+
+    private long key(boolean[] crates, int at) {
+        boolean[] reach = reach(crates, at);
+        int low = 0;
+        while (!reach[low]) low++;
+        long key = 0;
+        for (int i = 0; i < n * n; i++) if (crates[i]) key = key << 7 | i;
+        return key << 7 | low;
+    }
+
+    private boolean[] crates(long state) {
+        boolean[] crates = new boolean[n * n];
+        for (long rest = state >> 7; rest != 0; rest >>= 7) crates[(int) (rest & 127)] = true;
+        return crates;
+    }
+
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        HashMap<Long, int[]> first = new HashMap<>();
+        ArrayList<Long> queue = new ArrayList<>();
+        ArrayList<Integer> stands = new ArrayList<>();
+        long origin = key(box, player);
+        first.put(origin, null);
+        queue.add(origin);
+        for (int k = 0; k < queue.size() && queue.size() < 200000; k++) {
+            long state = queue.get(k);
+            boolean[] crates = crates(state);
+            boolean[] reach = reach(crates, k == 0 ? player : (int) (state & 127));
+            for (int at = 0; at < n * n; at++) {
+                if (!reach[at]) continue;
+                for (int d : dirs()) {
+                    int crate = at + d;
+                    if (!crates[crate] || wall[crate + d] || crates[crate + d]) continue;
+                    boolean[] next = crates.clone();
+                    next[crate] = false;
+                    next[crate + d] = true;
+                    long key = key(next, crate);
+                    if (first.containsKey(key)) continue;
+                    int[] step = k == 0 ? new int[]{at, crate, crate + d} : first.get(state);
+                    first.put(key, step);
+                    queue.add(key);
+                    boolean done = true;
+                    for (int i = 0; i < n * n; i++) done &= !next[i] || goal[i];
+                    if (done) {
+                        advice = step;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     int[] dirs() { return new int[]{1, n, -1, -n}; }
@@ -72,6 +165,7 @@ final class Sokoban extends Game {
             box[next] = false;
             box[next + d] = true;
             boxTo = next + d;
+            advice = null;
         }
         wasPlayer = player;
         player = next;
@@ -123,6 +217,10 @@ final class Sokoban extends Game {
             }
         }
         float u = t < 1 && wasPlayer >= 0 ? ease() : 1;
+        if (advice != null) {
+            p.circle(g.x(advice[0] % n) + s / 2, g.y(advice[0] / n) + s / 2, s * .22f, 0x99F08C00);
+            p.frame(g.x(advice[2] % n) + 4, g.y(advice[2] / n) + 4, s - 8, s - 8, s * .14f, 7, 0xFFF08C00);
+        }
         for (int i = 0; i < n * n; i++) {
             if (!box[i]) continue;
             float x = g.x(i % n), y = g.y(i / n);
