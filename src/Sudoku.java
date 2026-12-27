@@ -119,6 +119,18 @@ final class Sudoku extends Game {
         selected = at;
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int at = selected >= 0 && cells[selected] == 0 ? selected : -1;
+        for (int i = 0; at < 0 && i < 81; i++) if (cells[i] == 0) at = i;
+        if (at < 0) return false;
+        selected = at;
+        cells[at] = solution[at];
+        if (Arrays.equals(cells, solution)) win();
+        return true;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, 9, 9);
         float s = g.cell;
