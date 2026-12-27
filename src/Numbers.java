@@ -7,6 +7,8 @@ final class Numbers extends Game {
     int adds;
     transient int selected = -1, hintA = -1, hintB = -1;
     transient float scroll, dragY = -1;
+    private transient ArrayList<Integer> old;
+    private transient int lineA, lineB;
 
     void reset() {
         selected = hintA = hintB = -1;
@@ -14,7 +16,7 @@ final class Numbers extends Game {
     }
 
     void start() {
-        for (int i = 0; i < new int[]{27, 36, 45}[level]; i++) cells.add(1 + random.nextInt(9));
+        for (int i = 0; i < new int[]{45, 63, 81}[level]; i++) cells.add(1 + random.nextInt(9));
         adds = new int[]{6, 5, 4}[level];
     }
 
@@ -43,6 +45,10 @@ final class Numbers extends Game {
     }
 
     private void remove(int a, int b) {
+        old = new ArrayList<>(cells);
+        lineA = a;
+        lineB = b;
+        animate(450);
         cells.set(a, 0);
         cells.set(b, 0);
         for (int row = (cells.size() - 1) / 9; row >= 0; row--) {
@@ -60,7 +66,7 @@ final class Numbers extends Game {
 
     String[] actions() { return new String[]{"Add numbers (" + adds + ")", "Hint"}; }
 
-    boolean enabled(int a) { return a == 1 || adds > 0 && cells.size() + 9 <= 90; }
+    boolean enabled(int a) { return a == 1 || adds > 0 && cells.size() + 9 <= 150; }
 
     void action(int a) {
         if (over) return;
@@ -93,12 +99,17 @@ final class Numbers extends Game {
     void tap(float x, float y, float w, float h) {
         float s = w / 9;
         int at = (int) (y / s + scroll) * 9 + (int) (x / s);
-        if (over || at < 0 || at >= cells.size() || cells.get(at) == 0) return;
+        if (at < 0 || at >= cells.size() || cells.get(at) == 0) selected = -1;
+        if (over || t < 1 && old != null || at < 0 || at >= cells.size() || cells.get(at) == 0) return;
         hintA = hintB = -1;
         if (selected >= 0 && selected < cells.size() && pairs(selected, at)) {
             remove(selected, at);
             selected = -1;
             judge();
+        } else if (selected >= 0 && selected != at && selected < cells.size()) {
+            shake(selected, at);
+            old = null;
+            selected = -1;
         } else selected = selected == at ? -1 : at;
     }
 
@@ -118,13 +129,23 @@ final class Numbers extends Game {
     void draw(Pen p, float w, float h) {
         float s = w / 9;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, (cells.size() + 8) / 9 - h / s + 1)));
-        for (int i = 0; i < cells.size(); i++) {
-            float x = i % 9 * s, y = (i / 9 - scroll) * s;
+        boolean leaving = t < 1 && old != null;
+        List<Integer> list = leaving ? old : cells;
+        for (int i = 0; i < list.size(); i++) {
+            float x = i % 9 * s + wobble(i, s), y = (i / 9 - scroll) * s;
             if (y < -.5f || y > h - s * .5f) continue;
-            int color = i == selected ? p.accent() : i == hintA || i == hintB ? 0xFFF08C00 : p.surface();
-            p.rect(x + 2, y + 2, s - 4, s - 4, s * .16f, color);
-            int v = cells.get(i);
-            if (v != 0) p.write("" + v, x + s / 2, y + s / 2, s * .55f, i == selected ? 0xFFFFFFFF : p.text());
+            boolean marked = leaving && (i == lineA || i == lineB);
+            int color = i == selected || marked ? p.accent() : i == hintA || i == hintB ? 0xFFF08C00 : p.surface();
+            float shrink = marked && t > .6f ? (t - .6f) / .4f * s * .5f : 0;
+            p.rect(x + 2 + shrink, y + 2 + shrink, s - 4 - shrink * 2, s - 4 - shrink * 2, s * .16f, color);
+            int v = list.get(i);
+            if (v != 0 && shrink == 0) p.write("" + v, x + s / 2, y + s / 2, s * .55f, i == selected || marked ? 0xFFFFFFFF : p.text());
+        }
+        if (leaving) {
+            float reach = Math.min(1, t * 2.2f);
+            float ax = (lineA % 9 + .5f) * s, ay = (lineA / 9 - scroll + .5f) * s;
+            float bx = (lineB % 9 + .5f) * s, by = (lineB / 9 - scroll + .5f) * s;
+            p.line(ax, ay, ax + (bx - ax) * reach, ay + (by - ay) * reach, s * .12f, 0xFFF08C00);
         }
     }
 }
