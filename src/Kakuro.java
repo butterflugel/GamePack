@@ -172,6 +172,17 @@ final class Kakuro extends Game {
         return total;
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        int at = selected >= 0 && cells[selected] == 0 ? selected : -1;
+        for (int i = 0; at < 0 && i < n * n; i++) if (white[i] && cells[i] == 0) at = i;
+        if (at < 0) return false;
+        selected = at;
+        action(solution[at] - 1);
+        return true;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = new Grid(w, h, n, n);
         float s = g.cell;
