@@ -5,16 +5,20 @@ import java.util.Random;
 
 abstract class Game implements Serializable {
     static final int[] PALETTE = {0xFFE03131, 0xFF1C7ED6, 0xFF2F9E44, 0xFFF08C00, 0xFF9C36B5,
-            0xFF0C8599, 0xFFE64980, 0xFF846358, 0xFF5C7CFA, 0xFF82C91E};
+            0xFF0C8599, 0xFFE64980, 0xFF846358, 0xFF5C7CFA, 0xFF82C91E,
+            0xFF495057, 0xFF15AABF, 0xFFA61E4D, 0xFF5F3DC4};
     static final String[] IDS = {"sudoku", "mines", "chess", "match", "mahjong", "freecell",
             "water", "breakout", "nonogram", "tetris", "fill", "pointers",
-            "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "twenty", "sokoban", "hanoi", "slide", "words"};
+            "blocks", "memory", "pool", "hangman", "snake", "numbers", "connect", "twenty", "sokoban", "hanoi", "slide", "words",
+            "lights", "kakuro", "hashi", "shikaku", "pong", "flappy", "tower", "reversi", "traffic"};
     static final String[] NAMES = {"Sudoku", "Minesweeper", "Chess", "Match Three", "Mahjong", "FreeCell",
             "Water Sort", "Breakout", "Nonogram", "Tetris", "Block Fill", "Pointers",
-            "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "2048", "Sokoban", "Tower of Hanoi", "Sliding Puzzle", "Word Search"};
+            "Color Blocks", "Memory", "Pool", "Hangman", "Snake", "Match Ten", "Color Connect", "2048", "Sokoban", "Tower of Hanoi", "Sliding Puzzle", "Word Search",
+            "Lights On", "Kakuro", "Bridges", "Shikaku", "Pong", "Flappy", "Stack Tower", "Reversi", "Traffic"};
 
     final Random random = new Random();
-    int level, stage = 1;
+    int level, stage = 1, strikes;
+    private transient int[] shaking;
     boolean over, won;
     transient float t = 1;
     private transient int duration;
@@ -46,7 +50,16 @@ abstract class Game implements Serializable {
             case "sokoban": g = new Sokoban(); break;
             case "hanoi": g = new Hanoi(); break;
             case "slide": g = new Slide(); break;
-            default: g = new WordSearch();
+            case "words": g = new WordSearch(); break;
+            case "lights": g = new Lights(); break;
+            case "kakuro": g = new Kakuro(); break;
+            case "hashi": g = new Hashi(); break;
+            case "shikaku": g = new Shikaku(); break;
+            case "pong": g = new Pong(); break;
+            case "flappy": g = new Flappy(); break;
+            case "tower": g = new Tower(); break;
+            case "reversi": g = new Reversi(); break;
+            default: g = new Traffic();
         }
         g.level = level;
         g.stage = stage;
@@ -81,6 +94,7 @@ abstract class Game implements Serializable {
     int score() { return -1; }
 
     void animate(int ms) {
+        shaking = null;
         duration = ms;
         t = 0;
         last = 0;
@@ -96,6 +110,26 @@ abstract class Game implements Serializable {
     float ease() { return 1 - (1 - t) * (1 - t); }
 
     void release() {}
+    void deselect() { reset(); }
+    boolean instant() { return false; }
+
+    boolean strike() {
+        if (++strikes >= 3) over = true;
+        return over;
+    }
+
+    String hearts() { return "♥♥♥".substring(0, Math.max(0, 3 - strikes)) + "♡♡♡".substring(0, Math.min(3, strikes)); }
+
+    void shake(int... items) {
+        animate(380);
+        shaking = items;
+    }
+
+    float wobble(int item, float size) {
+        if (t >= 1 || shaking == null) return 0;
+        for (int i : shaking) if (i == item) return (float) Math.sin(t * Math.PI * 6) * size * .14f * (1 - t);
+        return 0;
+    }
     boolean holds() { return false; }
     void carry(Game previous) {}
     boolean realtime() { return false; }
