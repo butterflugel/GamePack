@@ -12,7 +12,9 @@ final class Tower extends Game {
         blocks.add(new float[]{50 - width / 2, width});
     }
 
-    private int goal() { return new int[]{10, 16, 24}[level]; }
+    boolean endless() { return true; }
+
+    int score() { return blocks.size() - 1; }
 
     boolean undoable() { return false; }
 
@@ -24,7 +26,7 @@ final class Tower extends Game {
 
     void tick() {
         if (over) return;
-        float speed = new float[]{.8f, 1.1f, 1.45f}[level] + blocks.size() * .025f;
+        float speed = new float[]{.8f, 1.1f, 1.45f}[level] + Math.min(blocks.size(), 50) * .02f;
         x += speed * dir;
         if (x + width >= 100) { x = 100 - width; dir = -1; }
         if (x <= 0) { x = 0; dir = 1; }
@@ -46,12 +48,11 @@ final class Tower extends Game {
         blocks.add(new float[]{from, width});
         x = blocks.size() % 2 == 0 ? 0 : 100 - width;
         dir = x == 0 ? 1 : -1;
-        if (blocks.size() > goal()) win();
     }
 
-    String status() { return (won ? "Tower complete! " : over ? "Missed. " : "Tap to drop · ") + "Floors " + (blocks.size() - 1) + " / " + goal(); }
+    String status() { return (over ? "Missed. " : "Tap to drop · ") + "Floors " + score(); }
 
-    String help() { return "Tap to drop the moving block onto the tower. Overhanging parts are cut off. Reach the target height."; }
+    String help() { return "Tap to drop the moving block onto the tower. Overhanging parts are cut off. Build as high as you can."; }
 
     void draw(Pen p, float w, float h) {
         float u = Math.min(w / 100, h / 140), left = (w - u * 100) / 2, tall = u * 8;
