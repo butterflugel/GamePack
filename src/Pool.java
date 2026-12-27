@@ -95,14 +95,6 @@ final class Pool extends Game {
         } else if (owns(ball, computer)) again = true;
     }
 
-    private void roll(float[] v, float ax, float ay, float angle) {
-        float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle), dot = v[0] * ax + v[1] * ay;
-        float cx = ay * v[2], cy = -ax * v[2], cz = ax * v[1] - ay * v[0];
-        v[0] = v[0] * cos + cx * sin + ax * dot * (1 - cos);
-        v[1] = v[1] * cos + cy * sin + ay * dot * (1 - cos);
-        v[2] = v[2] * cos + cz * sin;
-    }
-
     void tick() {
         if (over) return;
         if (!rolling) {
@@ -116,12 +108,8 @@ final class Pool extends Game {
                 if (sunk[i]) continue;
                 x[i] += vx[i] / 4;
                 y[i] += vy[i] / 4;
-                float speed = (float) Math.hypot(vx[i], vy[i]);
-                if (speed > 0) {
-                    float ax = -vy[i] / speed, ay = vx[i] / speed;
-                    roll(spot[i], ax, ay, speed / 4 / 3);
-                    roll(axis[i], ax, ay, speed / 4 / 3);
-                }
+                Spin.roll(spot[i], vx[i] / 4, vy[i] / 4, 3);
+                Spin.roll(axis[i], vx[i] / 4, vy[i] / 4, 3);
                 for (int hole = 0; hole < 6 && !sunk[i]; hole++) {
                     if (Math.hypot(x[i] - hole % 2 * 100, y[i] - hole / 2 * 100) < 6.5) pot(i);
                 }
@@ -256,7 +244,7 @@ final class Pool extends Game {
     private void ball(Pen p, int i, float bx, float by, float r) {
         int color = i == 0 ? 0xFFF8F9FA : i == 8 ? 0xFF15161A : PALETTE[(i - 1) % 8];
         p.circle(bx + r * .25f, by + r * .3f, r, 0x55000000);
-        p.circle(bx, by, r, i > 8 ? 0xFFF8F9FA : color);
+        p.sphere(bx, by, r, i > 8 ? 0xFFF8F9FA : color);
         if (i > 8) {
             float[] a = axis[i];
             float ux = -a[1], uy = a[0], uz = 0, len = (float) Math.hypot(ux, uy);
@@ -280,7 +268,7 @@ final class Pool extends Game {
             p.circle(bx + n[0] * r * .5f, by + n[1] * r * .5f, size, 0xFFFFFFFF);
             p.write("" + i, bx + n[0] * r * .5f, by + n[1] * r * .5f, size * 1.35f, 0xFF111111);
         } else if (i == 0 && n[2] > 0) p.circle(bx + n[0] * r * .7f, by + n[1] * r * .7f, r * .13f, 0xFFE03131);
-        p.circle(bx - r * .35f, by - r * .4f, r * .2f, 0x88FFFFFF);
+        p.gloss(bx, by, r);
     }
 
     void draw(Pen p, float w, float h) {
