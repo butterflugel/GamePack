@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 env:
-  VERSION_NAME: "1.13"
-  VERSION_CODE: "113"
+  VERSION_NAME: "1.14"
+  VERSION_CODE: "114"
 
 permissions:
   contents: write
