@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private LinearLayout actions;
     private Board board;
+    private int homeScroll;
+    private ScrollView homeList;
 
     private final Runnable clock = new Runnable() {
         public void run() {
@@ -75,6 +77,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(surface);
         if (!dark) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         buildFrame();
+        homeScroll = state == null ? 0 : state.getInt("scroll");
         int saved = state == null ? -1 : state.getInt("index", -1);
         if (saved >= 0) open(saved);
         else showHome();
@@ -84,6 +87,7 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("index", index);
+        out.putInt("scroll", game == null && homeList != null ? homeList.getScrollY() : homeScroll);
         out.putBoolean("pane", pane != null);
         out.putInt("side", paneSide);
     }
@@ -188,11 +192,13 @@ public class MainActivity extends Activity {
             place.setMargins(dp(4), dp(4), dp(4), dp(4));
             row.addView(new View(this), place);
         }
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        home.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        homeList = new ScrollView(this);
+        homeList.addView(list);
+        home.addView(homeList, new LinearLayout.LayoutParams(-1, 0, 1));
         screens.removeAllViews();
         screens.addView(home);
+        final ScrollView shown = homeList;
+        shown.post(() -> shown.scrollTo(0, homeScroll));
     }
 
     private View card(final int at) {
@@ -231,15 +237,17 @@ public class MainActivity extends Activity {
 
     private void open(int at) {
         closePane();
+        if (homeList != null) homeScroll = homeList.getScrollY();
+        homeList = null;
         index = at;
         Game loaded = null;
         try {
             loaded = Game.unpack(new AtomicFile(file()).readFully());
         } catch (Exception ignored) {}
         past.clear();
-        game = loaded != null && !loaded.won ? loaded : build(Game.IDS[at]);
-        counted = game.over;
-        paused = loaded == game && game.realtime();
+        game = loaded != null && !loaded.over ? loaded : build(Game.IDS[at]);
+        counted = false;
+        paused = game.realtime();
         buildGame();
         start();
     }
@@ -248,7 +256,7 @@ public class MainActivity extends Activity {
         past.clear();
         game = build(Game.IDS[index]);
         counted = false;
-        paused = false;
+        paused = game.realtime();
         buildActions();
         start();
         save();
@@ -274,14 +282,18 @@ public class MainActivity extends Activity {
         page.addView(bar);
         status = plain("", 14, muted);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(12), dp(10), dp(12), dp(10));
+        status.setPadding(dp(12), dp(8), dp(12), dp(8));
+        page.setOnClickListener(v -> {
+            game.deselect();
+            refresh();
+        });
         page.addView(status);
         board = new Board(this);
         LinearLayout.LayoutParams area = new LinearLayout.LayoutParams(-1, 0, 1);
-        area.setMargins(dp(8), 0, dp(8), dp(8));
+        area.setMargins(dp(3), 0, dp(3), dp(3));
         page.addView(board, area);
         actions = column();
-        actions.setPadding(dp(8), 0, dp(8), dp(8));
+        actions.setPadding(dp(4), 0, dp(4), dp(4));
         page.addView(actions);
         screens.removeAllViews();
         screens.addView(page);
@@ -326,7 +338,8 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         if (game == null || status == null) return;
-        status.setText(paused && !game.over ? "Paused · touch to resume" : "Level " + game.stage + " · " + game.status());
+        status.setText(paused && !game.over ? "Level " + game.stage + " · Touch to play"
+                : "Level " + game.stage + " · " + game.status() + (game.over ? game.won ? " · Next level…" : " · Restarting…" : ""));
         String[] names = game.actions();
         int at = 0;
         for (int r = 0; r < actions.getChildCount(); r++) {
@@ -363,20 +376,19 @@ public class MainActivity extends Activity {
     private void record() {
         if (!game.over || counted) return;
         counted = true;
-        if (!game.won) return;
         final Game finished = game;
-        prefs.edit().putInt("stage_" + Game.IDS[index] + game.level, game.stage + 1).apply();
+        if (game.won) prefs.edit().putInt("stage_" + Game.IDS[index] + game.level, game.stage + 1).apply();
         save();
         handler.postDelayed(() -> {
             if (game == finished && !isDestroyed()) advance();
-        }, 1800);
+        }, 2200);
     }
 
     private void advance() {
         Game finished = game;
         past.clear();
         game = build(Game.IDS[index]);
-        game.carry(finished);
+        if (finished.won) game.carry(finished);
         counted = false;
         paused = game.realtime();
         buildActions();
@@ -385,12 +397,11 @@ public class MainActivity extends Activity {
     }
 
     private void undo() {
-        if (past.isEmpty() || game.won || game.thinking()) return;
+        if (past.isEmpty() || game.over || game.thinking()) return;
         int mode = game.selectedAction();
         Game previous = Game.unpack(past.pop());
         if (previous == null) return;
         game = previous;
-        counted = game.over;
         if (mode >= 0) game.action(mode);
         refresh();
     }
@@ -461,6 +472,13 @@ public class MainActivity extends Activity {
                 prefs.edit().putInt("themeMode", at).apply();
                 if (resolveDark(getResources().getConfiguration()) != dark) recreate();
             });
+            section(body, "PROGRESS");
+            body.addView(link("Reset all progress", danger, () ->
+                    confirm("Reset all progress", "Every game goes back to level 1 and saved boards are erased.", () -> {
+                        for (String id : Game.IDS) wipe(id);
+                        closePane();
+                        showHome();
+                    })));
         } else {
             section(body, "GAME");
             choice(body, "Difficulty", new String[]{"Easy", "Medium", "Hard"}, prefs.getInt("level_" + Game.IDS[index], 0), at -> {
@@ -468,15 +486,16 @@ public class MainActivity extends Activity {
             });
             TextView note = plain("Difficulty applies to the next new game.", 12, muted);
             body.addView(note);
-            TextView go = plain("Start new game", 15, text);
-            go.setGravity(Gravity.CENTER_VERTICAL);
-            go.setMinimumHeight(dp(48));
-            go.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), null, new ColorDrawable(Color.WHITE)));
-            go.setOnClickListener(v -> {
+            body.addView(link("Start new game", text, () -> {
                 closePane();
                 askNew();
-            });
-            body.addView(go);
+            }));
+            body.addView(link("Reset this game’s progress", danger, () ->
+                    confirm("Reset progress", Game.NAMES[index] + " goes back to level 1 on every difficulty.", () -> {
+                        wipe(Game.IDS[index]);
+                        closePane();
+                        fresh();
+                    })));
             section(body, "HOW TO PLAY");
             body.addView(plain(game.help(), 14, text));
         }
@@ -484,6 +503,31 @@ public class MainActivity extends Activity {
         scrim.setVisibility(View.VISIBLE);
         pane.setTranslationX(side == Gravity.LEFT ? -dp(300) : dp(300));
         pane.animate().translationX(0).setDuration(200).start();
+    }
+
+    private TextView link(String label, int color, Runnable action) {
+        TextView t = plain(label, 15, color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setMinimumHeight(dp(48));
+        t.setBackground(new RippleDrawable(ColorStateList.valueOf(rippleColor()), null, new ColorDrawable(Color.WHITE)));
+        t.setOnClickListener(v -> action.run());
+        return t;
+    }
+
+    private void confirm(String title, String message, Runnable action) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Reset", (d, w) -> action.run())
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void wipe(String id) {
+        SharedPreferences.Editor edit = prefs.edit();
+        for (int level = 0; level < 3; level++) edit.remove("stage_" + id + level);
+        edit.apply();
+        new AtomicFile(new File(getFilesDir(), "save_" + id)).delete();
     }
 
     private void closePane() {
@@ -543,12 +587,21 @@ public class MainActivity extends Activity {
             float x = e.getX(), y = e.getY(), w = getWidth(), h = getHeight();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (game.won) return false;
+                    if (game.over) {
+                        game.deselect();
+                        return false;
+                    }
                     paused = false;
                     downX = x;
                     downY = y;
                     dragged = held = false;
                     before = game.pack();
+                    if (game.instant()) {
+                        held = true;
+                        game.tap(x, y, w, h);
+                        after(before);
+                        break;
+                    }
                     if (game.holds()) handler.postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                     refresh();
                     break;
