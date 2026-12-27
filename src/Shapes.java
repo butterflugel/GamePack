@@ -2,7 +2,10 @@ package com.butterflugel.gamepack;
 
 final class Shapes {
     static void draw(Pen p, int kind, float x, float y, float r) {
-        int color = Game.PALETTE[kind % Game.PALETTE.length];
+        draw(p, kind, Game.PALETTE[kind % Game.PALETTE.length], x, y, r);
+    }
+
+    static void draw(Pen p, int kind, int color, float x, float y, float r) {
         switch (kind % 10) {
             case 0: p.circle(x, y, r, color); break;
             case 1: p.rect(x - r * .85f, y - r * .85f, r * 1.7f, r * 1.7f, r * .25f, color); break;
