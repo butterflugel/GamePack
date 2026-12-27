@@ -24,9 +24,12 @@ final class FreeCell extends Game {
         Arrays.fill(cells, -1);
         List<Integer> deck = new ArrayList<>();
         for (int i = 0; i < 52; i++) deck.add(i);
-        Collections.shuffle(deck, random);
         for (int i = 0; i < 8; i++) piles.add(new ArrayList<>());
-        for (int i = 0; i < 52; i++) piles.get(i % 8).add(deck.get(i));
+        do {
+            Collections.shuffle(deck, random);
+            for (List<Integer> pile : piles) pile.clear();
+            for (int i = 0; i < 52; i++) piles.get(i % 8).add(deck.get(i));
+        } while (!FreeSolver.wins(piles, slots, 40000));
     }
 
     static boolean red(int card) { return card / 13 == 1 || card / 13 == 2; }
@@ -222,7 +225,7 @@ final class FreeCell extends Game {
 
     String status() { return won ? "Solved!" : "Build each suit from Ace to King"; }
 
-    String help() { return "Stack cards downward in alternating colors; any ordered run moves together. Free cells (top left) hold one card each. Drag cards, or tap a card and then a destination. Tap the chosen card again to send it home or to a free cell. Not every deal is winnable."; }
+    String help() { return "Stack cards downward in alternating colors; any ordered run moves together. Free cells (top left) hold one card each. Drag cards, or tap a card and then a destination. Tap the chosen card again to send it home or to a free cell. Every deal can be won."; }
 
     private void card(Pen p, List<float[]> front, int card, float x, float y, boolean chosen, boolean held) {
         float[] was = from == null ? null : from.get(card);
