@@ -11,9 +11,11 @@ final class Nonogram extends Game {
 
     void reset() { paint = -1; }
 
+    boolean[] picture;
+
     void start() {
-        n = Math.min(10, new int[]{5, 7, 10}[level] + (stage - 1) / 2);
-        boolean[] picture = new boolean[n * n];
+        n = Math.min(10, new int[]{5, 8, 10}[level] + (stage - 1) / 3);
+        picture = new boolean[n * n];
         do {
             for (int i = 0; i < n * n; i++) picture[i] = random.nextInt(100) < 58;
             rowClues = new int[n][];
@@ -104,10 +106,19 @@ final class Nonogram extends Game {
         float[] l = layout(w, h);
         int c = (int) Math.floor((x - l[1]) / l[0]), r = (int) Math.floor((y - l[2]) / l[0]);
         if (over || c < 0 || r < 0 || c >= n || r >= n) return;
-        int i = r * n + c, value = marking ? 2 : 1;
-        if (paint < 0) paint = cells[i] == value ? 0 : value;
-        cells[i] = paint;
-        for (int k = 0; k < n * 2; k++) if (!matches(k)) return;
+        int i = r * n + c;
+        if (paint < 0) paint = marking ? (cells[i] == 2 ? 0 : 2) : 1;
+        if (cells[i] == 1) return;
+        if (paint == 1) {
+            if (picture[i]) cells[i] = 1;
+            else {
+                cells[i] = 2;
+                paint = 3;
+                shake(i);
+                strike();
+            }
+        } else if (paint != 3) cells[i] = paint;
+        for (int k = 0; k < n * n; k++) if (picture[k] && cells[k] != 1) return;
         win();
     }
 
@@ -121,15 +132,17 @@ final class Nonogram extends Game {
 
     void release() { paint = -1; }
 
+    boolean undoable() { return false; }
+
     String[] actions() { return new String[]{"Fill", "Mark"}; }
 
     int selectedAction() { return marking ? 1 : 0; }
 
     void action(int a) { marking = a == 1; }
 
-    String status() { return won ? "Picture complete!" : "Fill cells to match the numbers"; }
+    String status() { return won ? "Picture complete!" : over ? "Three mistakes" : hearts() + " · Match the numbers"; }
 
-    String help() { return "Each number is a run of filled cells in that row or column, in order, with at least one gap between runs. Drag to fill or mark several cells. Use Mark for cells you know are empty. Pictures are randomly generated patterns."; }
+    String help() { return "Each number is a run of filled cells in that row or column, in order, with at least one gap between runs. Drag to fill or mark several cells. Use Mark for cells you know are empty. Three wrong fills lose the level."; }
 
     void draw(Pen p, float w, float h) {
         float[] l = layout(w, h);
@@ -147,7 +160,7 @@ final class Nonogram extends Game {
             }
         }
         for (int i = 0; i < n * n; i++) {
-            float x = left + i % n * s, y = top + i / n * s;
+            float x = left + i % n * s + wobble(i, s), y = top + i / n * s;
             p.rect(x, y, s, s, 0, cells[i] == 1 ? p.accent() : p.surface());
             p.frame(x, y, s, s, 0, 1, p.line());
             if (cells[i] == 2) {
