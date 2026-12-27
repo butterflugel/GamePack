@@ -9,7 +9,7 @@ final class Water extends Game {
     void reset() { selected = -1; }
 
     void start() {
-        int colors = new int[]{4, 7, 9}[level];
+        int colors = new int[]{4, 7, 10}[level];
         do {
             List<Integer> units = new ArrayList<>();
             for (int i = 0; i < colors * 4; i++) units.add(i / 4);
@@ -17,7 +17,7 @@ final class Water extends Game {
             tubes = new int[colors + 2][4];
             for (int[] t : tubes) Arrays.fill(t, -1);
             for (int i = 0; i < units.size(); i++) tubes[i / 4][i % 4] = units.get(i);
-        } while (solved(tubes) || !solvable(copy(tubes), new HashSet<>(), new int[]{200000}));
+        } while (solved(tubes) || !solvable(copy(tubes), new HashSet<>(), new int[]{400000}));
     }
 
     static int[][] copy(int[][] a) {
@@ -68,10 +68,10 @@ final class Water extends Game {
 
     private float[] box(int i, float w, float h) {
         int per = (tubes.length + 1) / 2, row = i / per;
-        float cw = w / per, ch = h / 2, tw = Math.min(cw * .6f, ch * .2f);
+        float cw = w / per, ch = h / 2, tw = Math.min(cw * .7f, ch * .25f);
         int inRow = row == 0 ? per : tubes.length - per;
         float shift = (per - inRow) * cw / 2;
-        return new float[]{shift + (i % per) * cw + (cw - tw) / 2, row * ch + ch * .12f, tw, Math.min(ch * .76f, tw * 4.4f)};
+        return new float[]{shift + (i % per) * cw + (cw - tw) / 2, row * ch + ch * .12f, tw, Math.min(ch * .8f, tw * 4.4f)};
     }
 
     transient int source = -1, target = -1, moved;
@@ -92,6 +92,7 @@ final class Water extends Game {
             } else selected = selected == i || height(tubes[i]) == 0 ? -1 : i;
             return;
         }
+        selected = -1;
     }
 
     String status() { return won ? "Sorted!" : "Sort each color into its own tube"; }
@@ -118,7 +119,7 @@ final class Water extends Game {
         boolean pouring = t < 1 && source >= 0;
         for (int i = 0; i < tubes.length; i++) {
             float[] b = box(i, w, h);
-            float y = b[1] - (i == selected ? b[2] * .4f : 0), unit = (b[3] - 6) / 4.2f;
+            float y = b[1] - (i == selected ? b[2] * .4f : 0), unit = (b[3] - 6) / 4f;
             p.rect(b[0], y, b[2], b[3], b[2] * .3f, p.surface());
             int[] tube = tubes[i];
             float level = height(tube);
