@@ -105,6 +105,19 @@ final class Shikaku extends Game {
         p.frame(x, y, w, h, g.cell * .15f, 4, edge);
     }
 
+    boolean hintable() { return true; }
+
+    boolean hint() {
+        for (int[] want : answer) {
+            boolean there = false;
+            for (int[] b : boxes) there |= java.util.Arrays.equals(b, want);
+            if (there) continue;
+            claim(want.clone());
+            return true;
+        }
+        return false;
+    }
+
     void draw(Pen p, float w, float h) {
         Grid g = grid(w, h);
         float s = g.cell;
