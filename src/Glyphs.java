@@ -80,6 +80,46 @@ final class Glyphs {
                 p.rect(s * 6.2f, s * 1.5f, s * 2, s * 5, s * .6f, c[1]);
                 p.rect(s * 2.5f, s * 6.8f, s * 5, s * 2, s * .6f, c[2]);
                 break;
+            case "echo":
+                for (int i = 0; i < 4; i++) p.rect(s * (1.8f + i % 2 * 3.4f), s * (1.8f + i / 2 * 3.4f), s * 3, s * 3, s * .8f, c[i]);
+                break;
+            case "dots":
+                p.rect(s * 2.5f, s * 2.5f, s * 2.5f, s * 2.5f, 0, (p.accent() & 0x00FFFFFF) | 0x88000000);
+                p.line(s * 2.5f, s * 2.5f, s * 7.5f, s * 2.5f, s * .5f, p.text());
+                p.line(s * 2.5f, s * 2.5f, s * 2.5f, s * 5, s * .5f, p.text());
+                p.line(s * 2.5f, s * 5, s * 5, s * 5, s * .5f, p.text());
+                p.line(s * 5, s * 2.5f, s * 5, s * 5, s * .5f, p.text());
+                for (int i = 0; i < 9; i++) p.circle(s * (2.5f + i % 3 * 2.5f), s * (2.5f + i / 3 * 2.5f), s * .6f, p.text());
+                break;
+            case "invaders":
+                for (int i = 0; i < 3; i++) p.rect(s * (1.6f + i * 2.5f), s * 2, s * 1.9f, s * 1.5f, s * .6f, c[i]);
+                p.line(s * 5, s * 4.6f, s * 5, s * 5.6f, s * .4f, 0xFFFFD43B);
+                p.poly(p.accent(), s * 5, s * 6, s * 7, s * 8.6f, s * 3, s * 8.6f);
+                break;
+            case "pegs":
+                for (int i = 0; i < 8; i++) p.circle(s * (2.2f + i % 3 * 2.6f + i / 3 % 2 * 1.3f), s * (4 + i / 3 * 1.9f), s * .7f, i % 3 == 1 ? c[3] : c[8]);
+                p.circle(s * 5, s * 1.9f, s * .9f, p.text());
+                break;
+            case "merge":
+                for (int i = 0; i < 4; i++) p.rect(s * (1.8f + i % 2 * 3.4f), s * (1.8f + i / 2 * 3.4f), s * 3, s * 3, s * .6f, c[i == 3 ? 2 : 1]);
+                p.line(s * 3.3f, s * 3.3f, s * 6.7f, s * 3.3f, s * .5f, 0xFFFFFFFF);
+                p.line(s * 6.7f, s * 3.3f, s * 3.3f, s * 6.7f, s * .5f, 0xFFFFFFFF);
+                break;
+            case "fruit":
+                p.circle(s * 4.2f, s * 5.8f, s * 3, c[0]);
+                p.circle(s * 7.2f, s * 3.8f, s * 1.8f, c[3]);
+                p.line(s * 4.2f, s * 2.9f, s * 5.2f, s * 1.6f, s * .5f, c[2]);
+                break;
+            case "bowling":
+                for (int i = 0; i < 3; i++) p.circle(s * (3 + i * 2), s * (i == 1 ? 2.2f : 3.2f), s, 0xFFF8F9FA);
+                p.circle(s * 5, s * 6.8f, s * 2.2f, c[8]);
+                break;
+            case "run":
+                p.rect(s * 4.8f, s * 1.5f, s * .4f, s * 7, 0, p.muted());
+                p.rect(s * 1.8f, s * 2.2f, s * 2.6f, s * 1.4f, s * .4f, p.danger());
+                p.circle(s * 6.8f, s * 6.8f, s * 1.5f, p.accent());
+                break;
+            case "count": p.write("123", s * 5, s * 5, s * 4, p.text()); break;
             case "words":
                 p.line(s * 2.8f, s * 2.8f, s * 7.2f, s * 7.2f, s * 2.4f, (p.accent() & 0x00FFFFFF) | 0x80000000);
                 p.write("A", s * 2.8f, s * 2.8f, s * 3, p.text());
