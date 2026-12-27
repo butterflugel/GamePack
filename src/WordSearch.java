@@ -4,7 +4,7 @@ import java.util.*;
 
 final class WordSearch extends Game {
     private static final int[][] WAYS = {{1, 0}, {0, 1}, {1, 1}, {1, -1}, {-1, 0}, {0, -1}, {-1, -1}, {-1, 1}};
-    int n;
+    int n, timeLeft;
     char[] letters;
     String category;
     ArrayList<String> words = new ArrayList<>();
@@ -19,13 +19,14 @@ final class WordSearch extends Game {
     }
 
     void start() {
-        n = new int[]{8, 10, 12}[level];
-        String[] group = Hangman.WORDS[random.nextInt(Hangman.WORDS.length)];
+        n = new int[]{8, 11, 13}[level];
+        timeLeft = new int[]{240000, 270000, 300000}[level];
+        String[] group = Words.LIST[random.nextInt(Words.LIST.length)];
         category = group[0];
         List<String> pool = new ArrayList<>(Arrays.asList(group[1].split(" ")));
         Collections.shuffle(pool, random);
         letters = new char[n * n];
-        int want = new int[]{6, 8, 10}[level], ways = new int[]{2, 4, 8}[level];
+        int want = new int[]{6, 9, 12}[level], ways = new int[]{2, 4, 8}[level];
         for (String word : pool) {
             if (words.size() == want) break;
             for (int attempt = 0; attempt < 300 && word.length() <= n; attempt++) {
@@ -74,6 +75,7 @@ final class WordSearch extends Game {
 
     void tap(float x, float y, float w, float h) {
         int at = grid(w, h).at(x, y);
+        if (at < 0) anchor = -1;
         if (over || at < 0) return;
         if (anchor < 0 || line(anchor, at).size() < 2) anchor = anchor == at ? -1 : at;
         else {
@@ -100,7 +102,22 @@ final class WordSearch extends Game {
 
     void release() { dragging = false; }
 
-    String status() { return won ? "All words found!" : category + " · Found " + found.size() + " / " + words.size(); }
+    String status() { int seconds = (timeLeft + 999) / 1000;
+        return won ? "All words found!" : over ? "Time is up" : category + " · " + found.size() + " / " + words.size()
+                + " · " + seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
+    boolean undoable() { return false; }
+
+    boolean realtime() { return true; }
+
+    int tickMillis() { return 250; }
+
+    void tick() {
+        if (over) return;
+        timeLeft = Math.max(0, timeLeft - 250);
+        if (timeLeft == 0) over = true;
+    }
 
     String help() { return "Find every listed word. Drag along it, or tap its first and last letters. Harder levels hide words diagonally and backwards."; }
 
