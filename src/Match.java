@@ -133,7 +133,8 @@ final class Match extends Game {
 
     void tap(float x, float y, float w, float h) {
         int at = new Grid(w, h - 20, 8, 8).at(x, y);
-        if (at < 0 || t < 1) return;
+        if (at < 0) selected = -1;
+        if (over || at < 0 || t < 1) return;
         if (selected >= 0 && Math.abs(selected / 8 - at / 8) + Math.abs(selected % 8 - at % 8) == 1) {
             trade(selected, at);
             selected = -1;
@@ -179,7 +180,7 @@ final class Match extends Game {
                 y += frame[2][i] * s * (1 - u);
                 if (frame[3][i] == 1) r *= 1 - u;
             }
-            if (y > g.y(0)) Shapes.draw(p, kind, x, y, r);
+            if (y > g.y(0)) Shapes.draw(p, new int[]{0, 1, 2, 3, 4, 9, 8}[kind], PALETTE[kind], x, y, r);
         }
     }
 }
