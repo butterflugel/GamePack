@@ -7,9 +7,9 @@ final class Dots extends Game {
     boolean[] lines;
     int[] owner;
     boolean computer;
-    private transient int advised = -1;
+    private transient int advised = -1, preview = -1;
 
-    void reset() { advised = -1; }
+    void reset() { advised = preview = -1; }
 
     void start() {
         n = new int[]{3, 4, 5}[level];
@@ -109,20 +109,38 @@ final class Dots extends Game {
 
     private Grid grid(float w, float h) { return new Grid(w, h, n + 1, n + 1); }
 
-    void tap(float x, float y, float w, float h) {
-        if (over || computer) return;
+    private int near(float x, float y, float w, float h) {
         Grid g = grid(w, h);
         int best = -1;
-        float nearest = g.cell * .45f;
+        float nearest = g.cell * .4f;
         for (int e = 0; e < lines.length; e++) {
             float[] a = edge(g, e);
-            float d = (float) Math.hypot((a[0] + a[2]) / 2 - x, (a[1] + a[3]) / 2 - y);
-            if (!lines[e] && d < nearest) {
+            float u = Math.max(.15f, Math.min(.85f, ((x - a[0]) * (a[2] - a[0]) + (y - a[1]) * (a[3] - a[1])) / (g.cell * g.cell)));
+            float d = (float) Math.hypot(a[0] + (a[2] - a[0]) * u - x, a[1] + (a[3] - a[1]) * u - y);
+            if (d < nearest) {
                 nearest = d;
                 best = e;
             }
         }
-        if (best >= 0) claim(best);
+        return best < 0 || lines[best] ? -1 : best;
+    }
+
+    void press(float x, float y, float w, float h) { preview = over || computer ? -1 : near(x, y, w, h); }
+
+    void move(float x, float y, float w, float h) { press(x, y, w, h); }
+
+    void tap(float x, float y, float w, float h) {
+        press(x, y, w, h);
+        commit();
+    }
+
+    void swipe(float x1, float y1, float x2, float y2, float w, float h) { commit(); }
+
+    void release() { preview = -1; }
+
+    private void commit() {
+        if (preview >= 0 && !computer && !over) claim(preview);
+        preview = -1;
     }
 
     boolean hintable() { return true; }
@@ -150,7 +168,8 @@ final class Dots extends Game {
             if (lines[e]) {
                 float grow = e == last ? ease() : 1;
                 p.line(a[0], a[1], a[0] + (a[2] - a[0]) * grow, a[1] + (a[3] - a[1]) * grow, s * .09f, e == last ? 0xFFF08C00 : p.text());
-            } else p.line(a[0], a[1], a[2], a[3], s * (e == advised ? .09f : .03f), e == advised ? 0xFFF08C00 : p.line());
+            } else if (e == preview) p.line(a[0], a[1], a[2], a[3], s * .09f, p.accent());
+            else p.line(a[0], a[1], a[2], a[3], s * (e == advised ? .09f : .03f), e == advised ? 0xFFF08C00 : p.line());
         }
         for (int i = 0; i < (n + 1) * (n + 1); i++) p.circle(g.x(i % (n + 1)) + s / 2, g.y(i / (n + 1)) + s / 2, s * .09f, p.text());
     }
