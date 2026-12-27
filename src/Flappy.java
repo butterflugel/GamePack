@@ -16,7 +16,11 @@ final class Flappy extends Game {
 
     private float gap() { return new float[]{48, 40, 34}[level]; }
 
-    private int goal() { return new int[]{10, 20, 30}[level]; }
+    boolean endless() { return true; }
+
+    boolean waiting() { return flying; }
+
+    int score() { return passed; }
 
     boolean undoable() { return false; }
 
@@ -36,7 +40,7 @@ final class Flappy extends Game {
         if (over || !flying) return;
         speed = Math.min(2.6f, speed + .11f);
         bird += speed;
-        float pace = new float[]{.65f, .85f, 1.05f}[level];
+        float pace = new float[]{.65f, .85f, 1.05f}[level] + Math.min(passed, 40) * .006f;
         for (float[] pipe : pipes) {
             pipe[0] -= pace;
             if (pipe[2] == 0 && pipe[0] + 14 < 27) {
@@ -54,12 +58,11 @@ final class Flappy extends Game {
             pipes.add(pipe);
         }
         if (bird > 147 || bird < 0) over = true;
-        if (!over && passed >= goal()) win();
     }
 
-    String status() { return (won ? "Made it! " : over ? "Crashed. " : flying ? "" : "Tap to flap · ") + "Gates " + passed + " / " + goal(); }
+    String status() { return (over ? "Crashed. " : flying ? "" : "Tap to flap · ") + "Gates " + passed; }
 
-    String help() { return "Tap to flap and fly through the gaps without touching anything. Pass the target number of gates to finish the level."; }
+    String help() { return "Tap to flap and fly through the gaps without touching anything. See how many gates you can pass."; }
 
     void draw(Pen p, float w, float h) {
         float u = Math.min(w / 100, h / 150), x = (w - u * 100) / 2, y = (h - u * 150) / 2;
@@ -70,13 +73,16 @@ final class Flappy extends Game {
             float upper = pipe[1] - gap() / 2, lower = pipe[1] + gap() / 2;
             p.rect(x + u * from, y, u * (to - from), u * upper, 0, 0xFF2F9E44);
             p.rect(x + u * from, y + u * lower, u * (to - from), u * (150 - lower), 0, 0xFF2F9E44);
-            p.rect(x + u * from, y + u * (upper - 4), u * (to - from), u * 4, u, 0xFF237032);
-            p.rect(x + u * from, y + u * lower, u * (to - from), u * 4, u, 0xFF237032);
+            float lipFrom = Math.max(0, pipe[0] - 2), lipWide = Math.min(100, pipe[0] + 16) - lipFrom;
+            for (float edge : new float[]{upper - 5, lower}) {
+                p.rect(x + u * lipFrom, y + u * edge, u * lipWide, u * 5, u, 0xFF37B24D);
+                p.frame(x + u * lipFrom, y + u * edge, u * lipWide, u * 5, u, u * .7f, 0xFF15501F);
+            }
         }
         float by = y + u * Math.max(3, Math.min(147, bird)), bx = x + u * 30;
         p.circle(bx, by, u * 4, 0xFFFFD43B);
-        p.circle(bx + u * 1.6f, by - u * 1.4f, u * 1.3f, 0xFFFFFFFF);
-        p.circle(bx + u * 2f, by - u * 1.4f, u * .6f, 0xFF111111);
-        p.poly(0xFFF08C00, bx + u * 3, by, bx + u * 7, by + u, bx + u * 3, by + u * 2.4f);
+        p.circle(bx + u * 1.6f, by - u * 2f, u * 1.2f, 0xFFFFFFFF);
+        p.circle(bx + u * 2f, by - u * 2f, u * .55f, 0xFF111111);
+        p.poly(0xFFF08C00, bx + u * 3.4f, by - u * 1.3f, bx + u * 7.2f, by, bx + u * 3.4f, by + u * 1.3f);
     }
 }
